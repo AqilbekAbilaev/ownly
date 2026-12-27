@@ -109,6 +109,44 @@ class SessionTest {
         advanceUntilIdle()
         assertThat("Session did not show the edited place", session.inventory().value.places(), contains("Shelf"))
     }
+
+    @Test
+    fun showsTheInventoryAReloadBringsBack() = runTest {
+        val session = Session(this, StandardTestDispatcher(testScheduler)) {
+            Possessions(FixedClock(Random.nextLong()), ListedIds("t${Random.nextInt()}"))
+        }
+        advanceUntilIdle()
+        session.reload {
+            Possessions(FixedClock(Random.nextLong()), ListedIds("r${Random.nextInt()}", "s${Random.nextInt()}"))
+                .with(Label("Ŕestored ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+                .with(Label("Ŕestored ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+        }
+        advanceUntilIdle()
+        assertThat("Session did not show the reloaded inventory", session.inventory().value.count(), equalTo(2))
+    }
+
+    @Test
+    fun keepsTheInventoryWhileABackupRuns() = runTest {
+        val session = Session(this, StandardTestDispatcher(testScheduler)) {
+            Possessions(FixedClock(Random.nextLong()), ListedIds("b${Random.nextInt()}"))
+                .with(Label("Bag ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+        }
+        advanceUntilIdle()
+        session.backup { }
+        advanceUntilIdle()
+        assertThat("Session lost the inventory while a backup ran", session.inventory().value.count(), equalTo(1))
+    }
+
+    @Test
+    fun reportsABackupThatFailed() = runTest {
+        val session = Session(this, StandardTestDispatcher(testScheduler)) {
+            Possessions(FixedClock(Random.nextLong()), ListedIds("f${Random.nextInt()}"))
+        }
+        advanceUntilIdle()
+        session.backup { error("Disk is full ${UUID.randomUUID()}") }
+        advanceUntilIdle()
+        assertThat("Session kept quiet about a backup that failed", session.problem().value, not(emptyString()))
+    }
 }
 
 /**

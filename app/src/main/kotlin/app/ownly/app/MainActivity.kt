@@ -1,5 +1,15 @@
 package app.ownly.app
 
+import java.time.LocalDate
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -47,8 +57,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         enableEdgeToEdge()
-        val session = Session(lifecycleScope, Dispatchers.IO.limitedParallelism(1)) {
-            val ledger = RoomLedger(
+        val ledger by lazy {
+            RoomLedger(
                 Room.databaseBuilder<Vault>(
                     applicationContext,
                     getDatabasePath("ownly.db").also { it.parentFile?.mkdirs() }.absolutePath,
@@ -56,14 +66,26 @@ class MainActivity : ComponentActivity() {
                     .setDriver(BundledSQLiteDriver())
                     .build(),
             )
+        }
+        val session = Session(lifecycleScope, Dispatchers.IO.limitedParallelism(1)) {
             Stored(ledger.inventory(SystemClock(), RandomIds()), ledger)
         }
+        val parcel = Parcel(applicationContext)
+        val keeper = Keeper(
+            export = { uri -> session.backup { parcel.write(uri, ledger.dump()) } },
+            import = { uri ->
+                session.reload {
+                    ledger.restore(parcel.read(uri))
+                    Stored(ledger.inventory(SystemClock(), RandomIds()), ledger)
+                }
+            },
+        )
         val album = Album(applicationContext)
         val settings = Settings(applicationContext)
         setContent {
             OwnlyTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    Ownly(session, album, settings)
+                    Ownly(session, album, settings, keeper)
                 }
             }
         }
@@ -71,7 +93,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun Ownly(session: Session, album: Album, settings: Settings) {
+fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper) {
     val inventory by session.inventory().collectAsStateWithLifecycle()
     val problem by session.problem().collectAsStateWithLifecycle()
     var route by remember { mutableStateOf("things") }
@@ -124,7 +146,7 @@ fun Ownly(session: Session, album: Album, settings: Settings) {
                             onRemove = { name ->
                                 shelve { catalog.without(name).also { session.recategorise(Category(name), Category("Other")) } }
                             },
-                            extra = {},
+                            extra = { BackupSection(keeper) },
                         )
                     } else if (route == "progress") {
                         ProgressScreen(inventory, onOpen = { tag = it; route = "detail" })
@@ -166,4 +188,33 @@ class SystemClock : Clock {
  */
 class RandomIds : Ids {
     override fun next(): String = UUID.randomUUID().toString()
+}
+
+/**
+ * The two ways out of and back into the phone: export to a zip, and import from one.
+ */
+class Keeper(val export: (Uri) -> Unit, val import: (Uri) -> Unit)
+
+@Composable
+fun BackupSection(keeper: Keeper) {
+    var importing by remember { mutableStateOf<Uri?>(null) }
+    val saver = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        uri?.let(keeper.export)
+    }
+    val opener = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> importing = uri }
+    Text("Backup", color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 20.dp, bottom = 8.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton(onClick = { saver.launch("ownly-${LocalDate.now()}.zip") }) { Text("Export", color = Ink) }
+        OutlinedButton(onClick = { opener.launch(arrayOf("application/zip", "application/octet-stream")) }) { Text("Import", color = Ink) }
+    }
+    Text("Export saves everything, photos included, as one zip file.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp))
+    importing?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { importing = null },
+            title = { Text("Replace everything?") },
+            text = { Text("Importing replaces all things on this phone with the ones in the file.") },
+            confirmButton = { TextButton(onClick = { keeper.import(uri); importing = null }) { Text("Import", color = Accent) } },
+            dismissButton = { TextButton(onClick = { importing = null }) { Text("Cancel", color = Muted) } },
+        )
+    }
 }

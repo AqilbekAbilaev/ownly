@@ -9,6 +9,7 @@ import androidx.room3.PrimaryKey
 import androidx.room3.Query
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
+import androidx.room3.Transaction
 import app.ownly.domain.Added
 import app.ownly.domain.Amount
 import app.ownly.domain.Belonging
@@ -38,9 +39,17 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 
 /**
+ * A copy of every stored event as plain text, for moving the inventory to another phone.
+ */
+interface Backup {
+    fun dump(): String
+    fun restore(text: String)
+}
+
+/**
  * A ledger kept as one database row per event, replayed in order to rebuild the inventory.
  */
-class RoomLedger(private val vault: Vault) : Ledger {
+class RoomLedger(private val vault: Vault) : Ledger, Backup {
     override fun admit(thing: Thing) {
         val sheet = thing.print(Sheet())
         wait {
@@ -102,6 +111,11 @@ class RoomLedger(private val vault: Vault) : Ledger {
     override fun erase() {
         wait { vault.events().dropLast() }
     }
+    override fun dump(): String = Table(wait { vault.events().all() }.map { it.fields() }).text()
+    override fun restore(text: String) {
+        val rows = Table(text).rows().map { EventRow(it) }
+        wait { vault.events().replace(rows) }
+    }
     override fun inventory(clock: Clock, ids: Ids): Inventory = wait { vault.events().all() }
         .fold(Replay()) { replay, row -> replay.with(row) }
         .inventory(clock, ids)
@@ -152,6 +166,29 @@ class EventRow(
     val amount: Long?,
     val photo: String?,
 ) {
+    constructor(fields: List<String>) : this(
+        0,
+        fields[0],
+        fields[1],
+        fields[2].toLong(),
+        fields[3].ifEmpty { null },
+        fields[4].ifEmpty { null },
+        fields[5].ifEmpty { null },
+        fields[6].ifEmpty { null },
+        fields[7].ifEmpty { null }?.toLong(),
+        fields[8].ifEmpty { null },
+    )
+    fun fields(): List<String> = listOf(
+        tag,
+        kind,
+        moment.toString(),
+        name.orEmpty(),
+        category.orEmpty(),
+        notes.orEmpty(),
+        place.orEmpty(),
+        amount?.toString().orEmpty(),
+        photo.orEmpty(),
+    )
     fun thing(): Thing = Belonging(tag, label(), spot(), Story(Added(moment)))
     fun revision(thing: Thing): Thing = thing.revised(label(), spot())
     private fun label(): Label = Label(
@@ -181,6 +218,15 @@ interface Events {
     suspend fun all(): List<EventRow>
     @Query("DELETE FROM events WHERE id = (SELECT MAX(id) FROM events WHERE kind != 'added')")
     suspend fun dropLast()
+    @Query("DELETE FROM events")
+    suspend fun clear()
+    @Insert
+    suspend fun insertAll(rows: List<EventRow>)
+    @Transaction
+    suspend fun replace(rows: List<EventRow>) {
+        clear()
+        insertAll(rows)
+    }
 }
 
 /**

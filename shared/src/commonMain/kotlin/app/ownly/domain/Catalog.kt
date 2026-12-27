@@ -22,7 +22,9 @@ class Categories(private val list: List<String>) : Catalog {
     override fun renamed(from: String, to: String): Catalog {
         require(from != "Other") { "Catalog cannot rename Other" }
         require(to.isNotBlank()) { "Catalog cannot rename $from to a blank name" }
-        require(list.none { it != from && it.equals(to.trim(), ignoreCase = true) }) { "Catalog already holds ${to.trim()}" }
+        require(list.none { it != from && it.equals(to.trim(), ignoreCase = true) }) {
+            "Catalog already holds ${to.trim()}"
+        }
         return Categories(list.map { if (it == from) to.trim() else it })
     }
     override fun without(name: String): Catalog {
