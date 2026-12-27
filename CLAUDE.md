@@ -125,5 +125,5 @@ The storage layer may use nullable columns and property accessors where Room req
 ## Status
 
 - Done: the domain follows the rules above (issue #1).
-- Done: storage (issue #6). `Stored` wraps an inventory and tells a `Ledger` about each change; `RoomLedger` keeps one database row per event and replays them to rebuild the inventory. Tests run against a real SQLite file. 60 tests, all passing.
+- Done: storage (issue #6). `Stored` wraps an inventory and tells a `Ledger` about each change; `RoomLedger` keeps one database row per event and replays them to rebuild the inventory. Tests run against a real SQLite file. 61 tests, all passing.
 - Next: the Android app module with the first screens, so a debug APK can be installed.

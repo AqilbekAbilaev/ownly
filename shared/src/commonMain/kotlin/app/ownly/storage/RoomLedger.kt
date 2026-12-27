@@ -90,6 +90,7 @@ private class Replay(private val things: List<Thing>, private val journal: List<
     fun with(row: EventRow): Replay = if (row.kind == "added") {
         Replay(things + row.thing(), journal)
     } else {
+        check(things.any { it.tagged(row.tag) }) { "Stored decision for ${row.tag} has no thing that was added" }
         Replay(things.map { if (it.tagged(row.tag)) it.decided(row.event()) else it }, journal + row.tag)
     }
     fun inventory(clock: Clock, ids: Ids): Inventory = Possessions(things, journal, clock, ids)
