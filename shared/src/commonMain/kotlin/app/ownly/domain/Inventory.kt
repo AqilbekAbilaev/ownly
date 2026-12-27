@@ -51,7 +51,7 @@ class Possessions(
     }
     override fun revised(tag: String, description: Description, spot: Spot): Inventory {
         require(!description.blank()) { "Inventory cannot rename $tag to a blank name" }
-        val thing = thing(tag).revised(description, spot)
+        val thing = thing(tag).revised(description, spot).decided(Edited(clock.now()))
         return Possessions(things.map { if (it.tagged(tag)) thing else it }, journal, clock, ids)
     }
     override fun recategorised(from: Kind, to: Kind): Inventory = Possessions(

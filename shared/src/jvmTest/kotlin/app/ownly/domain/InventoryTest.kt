@@ -451,4 +451,21 @@ class InventoryTest {
             equalTo(1),
         )
     }
+
+    @Test
+    fun notesWhenAThingWasEdited() {
+        val tag = "ñ-${UUID.randomUUID()}"
+        val moment = Random.nextLong()
+        assertThat(
+            "Inventory did not note when the thing was edited",
+            Possessions(FakeClock(moment), FakeIds(tag))
+                .with(Label("Kettle ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+                .revised(tag, Label("Teapot ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+                .thing(tag)
+                .chapters(FakeCard())
+                .last()
+                .text("edited"),
+            equalTo(moment.toString()),
+        )
+    }
 }

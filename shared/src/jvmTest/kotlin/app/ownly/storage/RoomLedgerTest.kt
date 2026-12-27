@@ -343,4 +343,63 @@ class RoomLedgerTest {
             equalTo(1),
         )
     }
+
+    @Test
+    fun restoresTheMomentOfAnEdit() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "ē-${UUID.randomUUID()}"
+        val moment = Random.nextLong(1, Long.MAX_VALUE)
+        Stored(Possessions(FakeClock(moment), FakeIds(tag)), RoomLedger(vault.open()))
+            .with(Label("Rug ${Random.nextInt()}", Category("Furniture"), ""), Nowhere())
+            .revised(tag, Label("Çarpet ${Random.nextInt()}", Category("Furniture"), ""), Nowhere())
+        assertThat(
+            "The moment of the edit did not come back after reopening",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .thing(tag)
+                .chapters(FakeCard())
+                .last()
+                .text("edited"),
+            equalTo(moment.toString()),
+        )
+    }
+
+    @Test
+    fun leavesARenamedCategoryOutOfTheHistory() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "ĉ-${UUID.randomUUID()}"
+        Stored(Possessions(FakeClock(Random.nextLong(1, Long.MAX_VALUE)), FakeIds(tag)), RoomLedger(vault.open()))
+            .with(Label("Ladle ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+            .recategorised(Category("Kitchen"), Category("Ćooking"))
+        assertThat(
+            "Renaming a category was not left out of the history",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .thing(tag)
+                .chapters(FakeCard())
+                .size,
+            equalTo(1),
+        )
+    }
+
+    @Test
+    fun keepsAnEditWhenTheDecisionBeforeItIsUndone() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "ů-${UUID.randomUUID()}"
+        val name = "Ķept name ${UUID.randomUUID()}"
+        Stored(Possessions(FakeClock(Random.nextLong(1, Long.MAX_VALUE)), FakeIds(tag)), RoomLedger(vault.open()))
+            .with(Label("Old name ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+            .decided(tag, Keep())
+            .revised(tag, Label(name, Category("Other"), ""), Nowhere())
+            .undone()
+        assertThat(
+            "The edit did not survive undoing the decision before it",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .thing(tag)
+                .print(FakeCard())
+                .text("name"),
+            equalTo(name),
+        )
+    }
 }

@@ -20,6 +20,7 @@ interface History {
 interface Event {
     fun <C : Card<C>> print(card: C): C
     fun final(): Boolean
+    fun decisive(): Boolean
     fun reviewed(before: Long): Long
     fun held(moment: Long, before: Boolean): Boolean
     fun began(before: Long): Long
@@ -41,8 +42,8 @@ class Story(private val events: List<Event>) : History {
     override fun <C : Card<C>> chapters(card: C): List<C> = events.map { it.print(card) }
     override fun with(event: Event): History = Story(events + event)
     override fun undone(): History {
-        check(events.size > 1) { "Story cannot undo the moment its thing was added" }
-        return Story(events.dropLast(1))
+        check(events.any { it.decisive() }) { "Story has no decision to undo" }
+        return Story(events.filterIndexed { index, _ -> index != events.indexOfLast { it.decisive() } })
     }
     override fun over(): Boolean = events.last().final()
     override fun reviewed(): Long = events.fold(Long.MIN_VALUE) { moment, event -> event.reviewed(moment) }
@@ -56,6 +57,7 @@ class Story(private val events: List<Event>) : History {
 class Added(private val moment: Long) : Event {
     override fun <C : Card<C>> print(card: C): C = card.with("added", moment.toString()).with("status", "owned")
     override fun final(): Boolean = false
+    override fun decisive(): Boolean = false
     override fun reviewed(before: Long): Long = before
     override fun held(moment: Long, before: Boolean): Boolean = this.moment <= moment
     override fun began(before: Long): Long = moment
@@ -67,7 +69,20 @@ class Added(private val moment: Long) : Event {
 class Kept(private val moment: Long) : Event {
     override fun <C : Card<C>> print(card: C): C = card.with("reviewed", moment.toString())
     override fun final(): Boolean = false
+    override fun decisive(): Boolean = true
     override fun reviewed(before: Long): Long = moment
+    override fun held(moment: Long, before: Boolean): Boolean = before
+    override fun began(before: Long): Long = before
+}
+
+/**
+ * The moment the owner changed what is written about a thing.
+ */
+class Edited(private val moment: Long) : Event {
+    override fun <C : Card<C>> print(card: C): C = card.with("edited", moment.toString())
+    override fun final(): Boolean = false
+    override fun decisive(): Boolean = false
+    override fun reviewed(before: Long): Long = before
     override fun held(moment: Long, before: Boolean): Boolean = before
     override fun began(before: Long): Long = before
 }
@@ -81,6 +96,7 @@ class Farewell(private val moment: Long, private val status: String) : Event {
         .with("gone", moment.toString())
         .with("status", status)
     override fun final(): Boolean = true
+    override fun decisive(): Boolean = true
     override fun reviewed(before: Long): Long = moment
     override fun held(moment: Long, before: Boolean): Boolean = before && this.moment > moment
     override fun began(before: Long): Long = before
@@ -97,6 +113,7 @@ class Donated(moment: Long) : Event by Farewell(moment, "donated")
 class Sold(private val moment: Long, private val price: Price) : Event {
     override fun <C : Card<C>> print(card: C): C = price.print(Farewell(moment, "sold").print(card))
     override fun final(): Boolean = true
+    override fun decisive(): Boolean = true
     override fun reviewed(before: Long): Long = moment
     override fun held(moment: Long, before: Boolean): Boolean = Farewell(this.moment, "sold").held(moment, before)
     override fun began(before: Long): Long = before

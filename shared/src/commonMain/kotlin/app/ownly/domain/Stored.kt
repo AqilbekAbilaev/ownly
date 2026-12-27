@@ -7,6 +7,7 @@ interface Ledger {
     fun admit(thing: Thing)
     fun record(thing: Thing)
     fun revise(thing: Thing)
+    fun move(thing: Thing)
     fun erase()
     fun inventory(clock: Clock, ids: Ids): Inventory
 }
@@ -31,7 +32,7 @@ class Stored(private val origin: Inventory, private val ledger: Ledger) : Invent
         return Stored(next, ledger)
     }
     override fun recategorised(from: Kind, to: Kind): Inventory {
-        origin.owned(InCategory(from)).reversed().forEach { ledger.revise(it.moved(to)) }
+        origin.owned(InCategory(from)).reversed().forEach { ledger.move(it.moved(to)) }
         return Stored(origin.recategorised(from, to), ledger)
     }
     override fun undone(): Inventory {

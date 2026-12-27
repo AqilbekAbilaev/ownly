@@ -15,7 +15,7 @@ fun brief(millis: String, today: LocalDate = LocalDate.now()): String = dated(mi
 fun money(amount: String): String = amount.toLongOrNull()?.let { "%,d UZS".format(Locale.ENGLISH, it) }.orEmpty()
 
 fun chapter(face: Face): String = when (face.text("status")) {
-    "" -> "Kept in review"
+    "" -> if (face.text("edited").isEmpty()) "Kept in review" else "Edited"
     "owned" -> "Added"
     else -> face.text("status").replaceFirstChar { it.uppercase() }
 }

@@ -113,7 +113,7 @@ class StoredTest {
         assertThat(
             "Stored inventory did not tell its ledger about every moved thing",
             ledger.lines(),
-            contains("admit $first", "admit $second", "revise $first", "revise $second"),
+            contains("admit $first", "admit $second", "move $first", "move $second"),
         )
     }
 }

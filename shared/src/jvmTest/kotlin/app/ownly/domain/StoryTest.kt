@@ -152,4 +152,24 @@ class StoryTest {
             equalTo(moment.toString()),
         )
     }
+
+    @Test
+    fun undoesTheDecisionMadeBeforeAnEdit() {
+        assertThat(
+            "Story did not take back the decision made before an edit",
+            Story(Added(Random.nextLong()))
+                .with(Kept(Random.nextLong(1, 99)))
+                .with(Edited(Random.nextLong()))
+                .undone()
+                .reviewed(),
+            equalTo(Long.MIN_VALUE),
+        )
+    }
+
+    @Test
+    fun cannotUndoAnEdit() {
+        assertFailsWith<IllegalStateException>("Story undid an edit as if it were a decision") {
+            Story(Added(Random.nextLong())).with(Edited(Random.nextLong())).undone()
+        }
+    }
 }
