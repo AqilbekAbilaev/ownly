@@ -7,11 +7,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -94,7 +98,25 @@ fun Ownly(session: Session) {
                     { route = "detail" },
                 )
             }
-            else -> ThingsScreen(inventory, onAdd = { route = "add" }, onOpen = { tag = it; route = "detail" })
+            else -> Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f)) {
+                    if (route == "review") {
+                        ReviewScreen(inventory, { thing, verdict -> session.decide(thing, verdict) }, { session.undo() })
+                    } else {
+                        ThingsScreen(inventory, onAdd = { route = "add" }, onOpen = { tag = it; route = "detail" })
+                    }
+                }
+                NavigationBar(containerColor = Color.White) {
+                    listOf("things" to "Things", "review" to "Review").forEach { (key, label) ->
+                        NavigationBarItem(
+                            selected = route == key,
+                            onClick = { route = key },
+                            icon = {},
+                            label = { Text(label, fontWeight = if (route == key) FontWeight.Bold else FontWeight.Normal) },
+                        )
+                    }
+                }
+            }
         }
         if (problem.isNotEmpty()) {
             Text(
