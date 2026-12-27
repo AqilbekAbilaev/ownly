@@ -425,4 +425,30 @@ class InventoryTest {
             Possessions(FakeClock(Random.nextLong()), FakeIds("e${Random.nextInt()}")).began()
         }
     }
+
+    @Test
+    fun movesThingsToARenamedCategory() {
+        assertThat(
+            "Inventory did not move things into the renamed category",
+            Possessions(FakeClock(Random.nextLong()), FakeIds("a${Random.nextInt()}", "b${Random.nextInt()}"))
+                .with(Label("Pot ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+                .with(Label("Pan ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+                .recategorised(Category("Kitchen"), Category("Ćooking"))
+                .count(Category("Ćooking")),
+            equalTo(2),
+        )
+    }
+
+    @Test
+    fun leavesOtherCategoriesAloneWhenRecategorising() {
+        assertThat(
+            "Inventory moved a thing from a category it was not asked to move",
+            Possessions(FakeClock(Random.nextLong()), FakeIds("a${Random.nextInt()}", "b${Random.nextInt()}"))
+                .with(Label("Pot ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+                .with(Label("Shirt ${Random.nextInt()}", Category("Clothes"), ""), Nowhere())
+                .recategorised(Category("Kitchen"), Category("Other"))
+                .count(Category("Clothes")),
+            equalTo(1),
+        )
+    }
 }

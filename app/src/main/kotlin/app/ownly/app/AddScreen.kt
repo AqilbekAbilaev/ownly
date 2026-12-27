@@ -53,6 +53,7 @@ fun AddScreen(
     title: String,
     start: Face,
     album: Album,
+    names: List<String>,
     again: Boolean,
     places: List<String>,
     onSave: (Label, Spot) -> Unit,
@@ -60,7 +61,7 @@ fun AddScreen(
     modifier: Modifier = Modifier,
 ) {
     var name by remember { mutableStateOf(start.text("name")) }
-    var category by remember { mutableStateOf(start.text("category").ifEmpty { Starting.first() }) }
+    var category by remember { mutableStateOf(start.text("category").ifEmpty { names.first() }) }
     var place by remember { mutableStateOf(start.text("place")) }
     var notes by remember { mutableStateOf(start.text("notes")) }
     var photo by remember { mutableStateOf(start.text("photo")) }
@@ -131,7 +132,7 @@ fun AddScreen(
             )
             Text("Category", color = Muted, fontSize = 13.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (Starting + listOf(category).filter { it !in Starting }).forEach { option -> Chip(option, category == option) { category = option } }
+                (names + listOf(category).filter { it !in names }).forEach { option -> Chip(option, category == option) { category = option } }
             }
             OutlinedTextField(
                 value = place,

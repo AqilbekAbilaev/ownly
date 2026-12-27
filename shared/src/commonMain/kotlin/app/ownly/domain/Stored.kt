@@ -30,6 +30,10 @@ class Stored(private val origin: Inventory, private val ledger: Ledger) : Invent
         ledger.revise(next.thing(tag))
         return Stored(next, ledger)
     }
+    override fun recategorised(from: Kind, to: Kind): Inventory {
+        origin.owned(InCategory(from)).reversed().forEach { ledger.revise(it.moved(to)) }
+        return Stored(origin.recategorised(from, to), ledger)
+    }
     override fun undone(): Inventory {
         val next = origin.undone()
         ledger.erase()

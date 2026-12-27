@@ -8,6 +8,7 @@ interface Description {
     fun blank(): Boolean
     fun mentions(text: String): Boolean
     fun under(kind: Kind): Boolean
+    fun moved(kind: Kind): Description
 }
 
 /**
@@ -36,6 +37,7 @@ class Label(
     override fun mentions(text: String): Boolean =
         name.contains(text, ignoreCase = true) || notes.contains(text, ignoreCase = true)
     override fun under(kind: Kind): Boolean = kind.covers(category)
+    override fun moved(kind: Kind): Description = Label(name, kind, notes, picture)
 }
 
 /**

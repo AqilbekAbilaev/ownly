@@ -100,4 +100,20 @@ class StoredTest {
             contains("admit $tag", "revise $tag"),
         )
     }
+
+    @Test
+    fun tellsTheLedgerAboutEachRecategorisedThing() {
+        val first = "ŀ-${UUID.randomUUID()}"
+        val second = "ŉ-${UUID.randomUUID()}"
+        val ledger = FakeLedger()
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(first, second)), ledger)
+            .with(Label("Spoon ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+            .with(Label("Fork ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+            .recategorised(Category("Kitchen"), Category("Cutlery"))
+        assertThat(
+            "Stored inventory did not tell its ledger about every moved thing",
+            ledger.lines(),
+            contains("admit $first", "admit $second", "revise $first", "revise $second"),
+        )
+    }
 }
