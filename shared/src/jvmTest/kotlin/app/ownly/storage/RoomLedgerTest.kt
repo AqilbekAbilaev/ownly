@@ -18,6 +18,10 @@ import java.util.UUID
 import kotlin.io.path.createTempDirectory
 import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.empty
@@ -151,5 +155,20 @@ class RoomLedgerTest {
                 .count(),
             equalTo(1),
         )
+    }
+
+    @Test
+    fun refusesADecisionForAThingNeverAdded() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        runBlocking {
+            withTimeout(5.seconds) {
+                vault.open().events().insert(
+                    EventRow(0, "ø-${UUID.randomUUID()}", "donated", Random.nextLong(), null, null, null, null, null),
+                )
+            }
+        }
+        assertFailsWith<IllegalStateException>("Ledger rebuilt an inventory around a decision for a missing thing") {
+            RoomLedger(vault.open()).inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+        }
     }
 }
