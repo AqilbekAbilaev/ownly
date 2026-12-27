@@ -84,4 +84,16 @@ class LabelTest {
             emptyString(),
         )
     }
+
+    @Test
+    fun movesToAnotherCategory() {
+        assertThat(
+            "Label did not print its new category after moving",
+            Label("Pan ${Random.nextInt()}", Category("Kitchen"), "")
+                .moved(Category("Çooking"))
+                .print(FakeCard())
+                .text("category"),
+            equalTo("Çooking"),
+        )
+    }
 }
