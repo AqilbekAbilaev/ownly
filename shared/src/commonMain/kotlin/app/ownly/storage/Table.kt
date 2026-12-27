@@ -45,5 +45,8 @@ class Table(private val text: String) {
 
 private val HEADER = listOf("tag", "kind", "moment", "name", "category", "notes", "place", "amount", "photo")
 
-private fun quoted(field: String): String =
-    if (field.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) "\"" + field.replace("\"", "\"\"") + "\"" else field
+private fun quoted(field: String): String = if (field.any { it == ',' || it == '"' || it == '\n' || it == '\r' }) {
+    "\"" + field.replace("\"", "\"\"") + "\""
+} else {
+    field
+}
