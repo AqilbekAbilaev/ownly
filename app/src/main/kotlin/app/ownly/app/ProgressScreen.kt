@@ -3,19 +3,21 @@ package app.ownly.app
 import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,17 +39,29 @@ import java.time.ZoneId
 @Composable
 fun ProgressScreen(inventory: Inventory, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     val gone = remember(inventory) { inventory.gone().map { it.print(Face()) } }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 20.dp)) {
+    val drawn = remember { Animatable(0f) }
+    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 20.dp)) {
         if (inventory.count() == 0 && gone.isEmpty()) {
-            Heading("Progress", 28.sp)
-            Text("Add your things first; your count will show here.", color = Muted, modifier = Modifier.padding(top = 8.dp))
-            return@Column
+            item {
+                Heading("Progress", 28.sp)
+                Text("Add your things first; your count will show here.", color = Muted, modifier = Modifier.padding(top = 8.dp))
+            }
+        } else {
+            item { Summary(inventory, gone, drawn) }
+            items(gone, key = { it.text("tag") }) { face -> Parting(face) { onOpen(face.text("tag")) } }
         }
-        val now = remember(inventory) { System.currentTimeMillis() }
-        val decline = remember(inventory) { Decline(inventory, now, ZoneId.systemDefault()) }
+    }
+}
+
+@Composable
+private fun Summary(inventory: Inventory, gone: List<Face>, drawn: Animatable<Float, AnimationVector1D>) {
+    val now = remember(inventory) { System.currentTimeMillis() }
+    val decline = remember(inventory) { Decline(inventory, now, ZoneId.systemDefault()) }
+    val month = LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+    Column {
         Text("From ${decline.first()} on logging day to", color = Muted, fontSize = 13.sp)
         Count(inventory.count(), 64.sp, if (decline.lost() > 0) "−${decline.lost() * 100 / decline.first()}%" else "", Accent)
-        Curve(remember(inventory) { inventory.counts(decline.moments()) })
+        Curve(remember(inventory) { inventory.counts(decline.moments()) }, drawn)
         Row(Modifier.fillMaxWidth().padding(top = 7.dp, start = 10.dp, end = 10.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(brief(inventory.began().toString()), color = Muted, fontSize = 11.sp)
             Text(brief(now.toString()), color = Muted, fontSize = 11.sp)
@@ -60,33 +74,33 @@ fun ProgressScreen(inventory: Inventory, onOpen: (String) -> Unit, modifier: Mod
                 }
             }
         }
-        val month = LocalDate.now().withDayOfMonth(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         Row(Modifier.fillMaxWidth().padding(bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Let go recently", color = Muted, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Text("${gone.count { (it.text("gone").toLongOrNull() ?: 0) >= month }} this month", color = Muted, fontSize = 13.sp)
-        }
-        gone.take(20).forEach { face ->
-            Column(Modifier.clickable { onOpen(face.text("tag")) }) {
-                Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text(face.text("name"), fontSize = 15.sp, color = Ink, modifier = Modifier.weight(1f))
-                    Text(
-                        listOf(
-                            "${chapter(face)} ${money(face.text("amount"))}".trim(),
-                            brief(face.text("gone")),
-                        ).joinToString(" · "),
-                        fontSize = 15.sp,
-                        color = Muted,
-                    )
-                }
-                HorizontalDivider(color = Rule)
-            }
         }
     }
 }
 
 @Composable
-private fun Curve(counts: List<Int>) {
-    val drawn = remember { Animatable(0f) }
+private fun Parting(face: Face, onOpen: () -> Unit) {
+    Column(Modifier.clickable(onClick = onOpen)) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 11.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(face.text("name"), fontSize = 15.sp, color = Ink, modifier = Modifier.weight(1f))
+            Text(
+                listOf(
+                    "${chapter(face)} ${money(face.text("amount"))}".trim(),
+                    brief(face.text("gone")),
+                ).joinToString(" · "),
+                fontSize = 15.sp,
+                color = Muted,
+            )
+        }
+        HorizontalDivider(color = Rule)
+    }
+}
+
+@Composable
+private fun Curve(counts: List<Int>, drawn: Animatable<Float, AnimationVector1D>) {
     LaunchedEffect(Unit) { drawn.animateTo(1f, calm()) }
     Canvas(Modifier.fillMaxWidth().padding(top = 18.dp).height(130.dp)) {
         val span = (counts.max() - counts.min()).coerceAtLeast(1)
