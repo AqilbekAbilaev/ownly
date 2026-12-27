@@ -12,6 +12,7 @@ interface Thing {
     fun tagged(text: String): Boolean
     fun decided(event: Event): Thing
     fun revised(description: Description, place: Spot): Thing
+    fun moved(kind: Kind): Thing
     fun undone(): Thing
     fun under(kind: Kind): Boolean
     fun at(spot: Spot): Boolean
@@ -42,6 +43,7 @@ class Belonging(
         check(!story.over()) { "Thing $tag cannot be edited after it was let go" }
         return Belonging(tag, description, place, story)
     }
+    override fun moved(kind: Kind): Thing = Belonging(tag, label.moved(kind), spot, story)
     override fun undone(): Thing = Belonging(tag, label, spot, story.undone())
     override fun under(kind: Kind): Boolean = label.under(kind)
     override fun at(spot: Spot): Boolean = spot.covers(this.spot)

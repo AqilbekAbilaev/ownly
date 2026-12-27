@@ -7,6 +7,7 @@ interface Inventory {
     fun with(description: Description, spot: Spot): Inventory
     fun decided(tag: String, verdict: Verdict): Inventory
     fun revised(tag: String, description: Description, spot: Spot): Inventory
+    fun recategorised(from: Kind, to: Kind): Inventory
     fun undone(): Inventory
     fun count(): Int
     fun count(kind: Kind): Int
@@ -53,6 +54,12 @@ class Possessions(
         val thing = thing(tag).revised(description, spot)
         return Possessions(things.map { if (it.tagged(tag)) thing else it }, journal, clock, ids)
     }
+    override fun recategorised(from: Kind, to: Kind): Inventory = Possessions(
+        things.map { if (it.owned() && it.under(from)) it.moved(to) else it },
+        journal,
+        clock,
+        ids,
+    )
     override fun undone(): Inventory {
         check(journal.isNotEmpty()) { "Inventory has no decision to undo" }
         return Possessions(
