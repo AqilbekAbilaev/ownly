@@ -34,7 +34,10 @@ class StoryTest {
     fun forgetsTheLastEventWhenUndone() {
         assertThat(
             "Story still ended in a sale after undo",
-            Story(Added(Random.nextLong())).with(Sold(Random.nextLong(), Amount(Random.nextLong(0, 99)))).undone().over(),
+            Story(Added(Random.nextLong()))
+                .with(Sold(Random.nextLong(), Amount(Random.nextLong(0, 99))))
+                .undone()
+                .over(),
             equalTo(false),
         )
     }
@@ -90,8 +93,51 @@ class StoryTest {
     fun printsNoAmountForAnUnpricedSale() {
         assertThat(
             "An unpriced sale printed an amount",
-            Story(Added(Random.nextLong())).with(Sell(NoPrice()).event(Random.nextLong())).print(FakeCard()).text("amount"),
+            Story(Added(Random.nextLong()))
+                .with(Sell(NoPrice()).event(Random.nextLong()))
+                .print(FakeCard())
+                .text("amount"),
             emptyString(),
+        )
+    }
+
+    @Test
+    fun isNotHeldBeforeItWasAdded() {
+        val moment = Random.nextLong(1_000, 1_000_000)
+        assertThat(
+            "Story claimed the thing was owned before it was added",
+            Story(Added(moment)).held(moment - Random.nextLong(1, 1_000)),
+            equalTo(false),
+        )
+    }
+
+    @Test
+    fun isHeldAfterItWasAdded() {
+        val moment = Random.nextLong(0, 1_000_000)
+        assertThat(
+            "Story denied the thing was owned after it was added",
+            Story(Added(moment)).with(Kept(moment + 5)).held(moment + Random.nextLong(0, 1_000)),
+            equalTo(true),
+        )
+    }
+
+    @Test
+    fun isNotHeldOnceLetGo() {
+        val moment = Random.nextLong(0, 1_000_000)
+        assertThat(
+            "Story claimed the thing was still owned after it was let go",
+            Story(Added(moment)).with(Donated(moment + 10)).held(moment + 10 + Random.nextLong(0, 1_000)),
+            equalTo(false),
+        )
+    }
+
+    @Test
+    fun knowsWhenItBegan() {
+        val moment = Random.nextLong()
+        assertThat(
+            "Story did not know when the thing was added",
+            Story(Added(moment)).with(Kept(Random.nextLong())).began(),
+            equalTo(moment),
         )
     }
 }
