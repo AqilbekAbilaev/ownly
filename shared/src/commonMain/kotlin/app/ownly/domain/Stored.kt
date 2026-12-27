@@ -1,0 +1,37 @@
+package app.ownly.domain
+
+/**
+ * A lasting record of every change to the inventory, from which the inventory can be rebuilt.
+ */
+interface Ledger {
+    fun admit(thing: Thing)
+    fun record(thing: Thing)
+    fun erase()
+    fun inventory(clock: Clock, ids: Ids): Inventory
+}
+
+/**
+ * An inventory that tells its ledger about every change before handing back the changed inventory.
+ */
+class Stored(private val origin: Inventory, private val ledger: Ledger) : Inventory {
+    override fun with(description: Description, spot: Spot): Inventory {
+        val next = origin.with(description, spot)
+        ledger.admit(next.owned(Everything()).first())
+        return Stored(next, ledger)
+    }
+    override fun decided(tag: String, verdict: Verdict): Inventory {
+        val next = origin.decided(tag, verdict)
+        ledger.record((next.owned(Everything()) + next.gone()).first { it.tagged(tag) })
+        return Stored(next, ledger)
+    }
+    override fun undone(): Inventory {
+        val next = origin.undone()
+        ledger.erase()
+        return Stored(next, ledger)
+    }
+    override fun count(): Int = origin.count()
+    override fun count(kind: Kind): Int = origin.count(kind)
+    override fun owned(query: Query): List<Thing> = origin.owned(query)
+    override fun gone(): List<Thing> = origin.gone()
+    override fun places(): List<String> = origin.places()
+}

@@ -6,6 +6,9 @@ plugins {
 
 kotlin {
     jvm()
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
+    }
     sourceSets {
         commonMain.dependencies {
             implementation(libs.room.runtime)
