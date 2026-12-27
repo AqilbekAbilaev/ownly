@@ -6,6 +6,7 @@ package app.ownly.domain
 interface Inventory {
     fun with(description: Description, spot: Spot): Inventory
     fun decided(tag: String, verdict: Verdict): Inventory
+    fun revised(tag: String, description: Description, spot: Spot): Inventory
     fun undone(): Inventory
     fun count(): Int
     fun count(kind: Kind): Int
@@ -43,6 +44,11 @@ class Possessions(
             clock,
             ids,
         )
+    }
+    override fun revised(tag: String, description: Description, spot: Spot): Inventory {
+        require(!description.blank()) { "Inventory cannot rename $tag to a blank name" }
+        val thing = thing(tag).revised(description, spot)
+        return Possessions(things.map { if (it.tagged(tag)) thing else it }, journal, clock, ids)
     }
     override fun undone(): Inventory {
         check(journal.isNotEmpty()) { "Inventory has no decision to undo" }

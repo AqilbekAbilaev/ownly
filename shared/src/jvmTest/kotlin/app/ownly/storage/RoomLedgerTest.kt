@@ -1,5 +1,6 @@
 package app.ownly.storage
 
+import app.ownly.domain.Amount
 import app.ownly.domain.Category
 import app.ownly.domain.Donate
 import app.ownly.domain.Everything
@@ -7,6 +8,7 @@ import app.ownly.domain.FakeCard
 import app.ownly.domain.FakeClock
 import app.ownly.domain.FakeIds
 import app.ownly.domain.Keep
+import app.ownly.domain.NoPrice
 import app.ownly.domain.Label
 import app.ownly.domain.Nowhere
 import app.ownly.domain.Place
@@ -112,7 +114,7 @@ class RoomLedgerTest {
         val amount = Random.nextLong(0, 10_000_000)
         Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), RoomLedger(vault.open()))
             .with(Label("Bike ${Random.nextInt()}", Category("Sports"), ""), Nowhere())
-            .decided(tag, Sell(amount))
+            .decided(tag, Sell(Amount(amount)))
         assertThat(
             "The sale amount did not come back after reopening",
             RoomLedger(vault.open())
@@ -170,5 +172,42 @@ class RoomLedgerTest {
         assertFailsWith<IllegalStateException>("Ledger rebuilt an inventory around a decision for a missing thing") {
             RoomLedger(vault.open()).inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
         }
+    }
+
+    @Test
+    fun restoresAnEditedName() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "ė-${UUID.randomUUID()}"
+        val name = "Ŗenamed ${UUID.randomUUID()}"
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), RoomLedger(vault.open()))
+            .with(Label("Original ${Random.nextInt()}", Category("Books"), ""), Nowhere())
+            .revised(tag, Label(name, Category("Books"), ""), Nowhere())
+        assertThat(
+            "The edited name did not come back after reopening",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .thing(tag)
+                .print(FakeCard())
+                .text("name"),
+            equalTo(name),
+        )
+    }
+
+    @Test
+    fun restoresASaleWithoutAPrice() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "ň-${UUID.randomUUID()}"
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), RoomLedger(vault.open()))
+            .with(Label("Radio ${Random.nextInt()}", Category("Electronics"), ""), Nowhere())
+            .decided(tag, Sell(NoPrice()))
+        assertThat(
+            "A sale without a price did not come back as sold",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .thing(tag)
+                .print(FakeCard())
+                .text("status"),
+            equalTo("sold"),
+        )
     }
 }

@@ -30,6 +30,7 @@ class Session(
     fun problem(): StateFlow<String> = trouble
     fun add(description: Description, spot: Spot) = change { it.with(description, spot) }
     fun decide(tag: String, verdict: Verdict) = change { it.decided(tag, verdict) }
+    fun revise(tag: String, description: Description, spot: Spot) = change { it.revised(tag, description, spot) }
     fun undo() = change { it.undone() }
     private fun change(step: (Inventory) -> Inventory) {
         scope.launch(dispatcher) {
@@ -46,6 +47,7 @@ class Session(
 class Unloaded : Inventory {
     override fun with(description: Description, spot: Spot): Inventory = error("Inventory is still loading")
     override fun decided(tag: String, verdict: Verdict): Inventory = error("Inventory is still loading")
+    override fun revised(tag: String, description: Description, spot: Spot): Inventory = error("Inventory is still loading")
     override fun undone(): Inventory = error("Inventory is still loading")
     override fun count(): Int = 0
     override fun count(kind: Kind): Int = 0

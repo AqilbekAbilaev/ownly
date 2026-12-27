@@ -8,6 +8,7 @@ interface Thing {
     fun owned(): Boolean
     fun tagged(text: String): Boolean
     fun decided(event: Event): Thing
+    fun revised(description: Description, place: Spot): Thing
     fun undone(): Thing
     fun under(kind: Kind): Boolean
     fun at(spot: Spot): Boolean
@@ -30,6 +31,10 @@ class Belonging(
     override fun decided(event: Event): Thing {
         check(!story.over()) { "Thing $tag cannot change after it was let go" }
         return Belonging(tag, label, spot, story.with(event))
+    }
+    override fun revised(description: Description, place: Spot): Thing {
+        check(!story.over()) { "Thing $tag cannot be edited after it was let go" }
+        return Belonging(tag, description, place, story)
     }
     override fun undone(): Thing = Belonging(tag, label, spot, story.undone())
     override fun under(kind: Kind): Boolean = label.under(kind)
