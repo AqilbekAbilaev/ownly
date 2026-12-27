@@ -122,7 +122,7 @@ fun AddScreen(
                 onShoot = { camera.launch(album.shot()) },
                 onChoose = {
                     val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    if (again) many.launch(request) else gallery.launch(request)
+                    if (again && photo.isEmpty()) many.launch(request) else gallery.launch(request)
                 },
             )
             Field("Name", name, "What is it?", strong = true) { name = it }
@@ -138,7 +138,7 @@ fun AddScreen(
                     items(places.take(6)) { option -> Hint(option, place.trim() == option) { place = option } }
                 }
             }
-            Field("Notes", notes, "Size, color, anything else") { notes = it }
+            Field("Notes", notes, "Size, color, anything else", tall = true) { notes = it }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             LineButton("Save", Modifier.weight(1f).height(54.dp), enabled = name.isNotBlank() && !busy) { save(); onClose() }
