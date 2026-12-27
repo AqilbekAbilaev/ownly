@@ -44,12 +44,24 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 @Composable
-fun DetailScreen(face: Face, onBack: () -> Unit, onEdit: () -> Unit, onLetGo: (Verdict) -> Unit, modifier: Modifier = Modifier) {
+fun DetailScreen(
+    face: Face,
+    album: Album,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onLetGo: (Verdict) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var leaving by remember { mutableStateOf(false) }
     val owned = face.text("status") == "owned"
     Column(modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxWidth().height(260.dp).background(Tile), contentAlignment = Alignment.Center) {
-            Text(face.text("name").take(1).uppercase(), fontSize = 96.sp, color = Muted, fontWeight = FontWeight.Bold)
+        Box(Modifier.fillMaxWidth().height(300.dp)) {
+            Picture(
+                face.text("photo").takeIf { it.isNotEmpty() }?.let { album.file(it) },
+                face.text("name"),
+                96.sp,
+                Modifier.fillMaxSize(),
+            )
             TextButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
                 Text("Back", color = Ink)
             }

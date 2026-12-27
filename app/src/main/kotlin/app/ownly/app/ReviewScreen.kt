@@ -44,7 +44,13 @@ import app.ownly.domain.Trash
 import app.ownly.domain.Verdict
 
 @Composable
-fun ReviewScreen(inventory: Inventory, onDecide: (String, Verdict) -> Unit, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+fun ReviewScreen(
+    inventory: Inventory,
+    album: Album,
+    onDecide: (String, Verdict) -> Unit,
+    onUndo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var set by remember { mutableStateOf("All") }
     var queue by remember { mutableStateOf(emptyList<String>()) }
     var done by remember { mutableStateOf(emptyList<String>()) }
@@ -91,9 +97,12 @@ fun ReviewScreen(inventory: Inventory, onDecide: (String, Verdict) -> Unit, onUn
             Column(
                 Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp).clip(RoundedCornerShape(24.dp)).background(Tile),
             ) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(face.text("name").take(1).uppercase(), fontSize = 96.sp, color = Muted, fontWeight = FontWeight.Bold)
-                }
+                Picture(
+                    face.text("photo").takeIf { it.isNotEmpty() }?.let { album.file(it) },
+                    face.text("name"),
+                    96.sp,
+                    Modifier.weight(1f).fillMaxWidth(),
+                )
                 Column(Modifier.padding(20.dp)) {
                     Text(face.text("name"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink)
                     Text(

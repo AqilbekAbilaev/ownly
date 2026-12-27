@@ -1,0 +1,43 @@
+package app.ownly.app
+
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@Composable
+fun Picture(file: File?, name: String, letter: TextUnit, modifier: Modifier = Modifier, width: Int = 1080) {
+    val image by produceState<ImageBitmap?>(null, file) {
+        value = file?.takeIf { it.exists() }?.let {
+            withContext(Dispatchers.IO) {
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeFile(it.path, bounds)
+                val scale = generateSequence(1) { step -> step * 2 }.first { step -> bounds.outWidth / (step * 2) < width }
+                BitmapFactory.decodeFile(it.path, BitmapFactory.Options().apply { inSampleSize = scale })?.asImageBitmap()
+            }
+        }
+    }
+    Box(modifier.background(Tile), contentAlignment = Alignment.Center) {
+        val shown = image
+        if (shown != null) {
+            Image(shown, name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Text(name.take(1).uppercase(), fontSize = letter, color = Muted, fontWeight = FontWeight.Bold)
+        }
+    }
+}

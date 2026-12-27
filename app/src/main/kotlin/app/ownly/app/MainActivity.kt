@@ -56,10 +56,11 @@ class MainActivity : ComponentActivity() {
             )
             Stored(ledger.inventory(SystemClock(), RandomIds()), ledger)
         }
+        val album = Album(applicationContext)
         setContent {
             OwnlyTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    Ownly(session)
+                    Ownly(session, album)
                 }
             }
         }
@@ -67,7 +68,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun Ownly(session: Session) {
+fun Ownly(session: Session, album: Album) {
     val inventory by session.inventory().collectAsStateWithLifecycle()
     val problem by session.problem().collectAsStateWithLifecycle()
     var route by remember { mutableStateOf("things") }
@@ -76,12 +77,13 @@ fun Ownly(session: Session) {
         when (route) {
             "add" -> {
                 BackHandler { route = "things" }
-                AddScreen("New item", Face(), true, inventory.places(), { label, spot -> session.add(label, spot) }, { route = "things" })
+                AddScreen("New item", Face(), album, true, inventory.places(), { label, spot -> session.add(label, spot) }, { route = "things" })
             }
             "detail" -> {
                 BackHandler { route = "things" }
                 DetailScreen(
                     inventory.thing(tag).print(Face()),
+                    album,
                     onBack = { route = "things" },
                     onEdit = { route = "edit" },
                     onLetGo = { verdict -> session.decide(tag, verdict); route = "things" },
@@ -92,6 +94,7 @@ fun Ownly(session: Session) {
                 AddScreen(
                     "Edit item",
                     inventory.thing(tag).print(Face()),
+                    album,
                     false,
                     inventory.places(),
                     { label, spot -> session.revise(tag, label, spot) },
@@ -101,11 +104,11 @@ fun Ownly(session: Session) {
             else -> Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f)) {
                     if (route == "review") {
-                        ReviewScreen(inventory, { thing, verdict -> session.decide(thing, verdict) }, { session.undo() })
+                        ReviewScreen(inventory, album, { thing, verdict -> session.decide(thing, verdict) }, { session.undo() })
                     } else if (route == "progress") {
                         ProgressScreen(inventory, onOpen = { tag = it; route = "detail" })
                     } else {
-                        ThingsScreen(inventory, onAdd = { route = "add" }, onOpen = { tag = it; route = "detail" })
+                        ThingsScreen(inventory, album, onAdd = { route = "add" }, onOpen = { tag = it; route = "detail" })
                     }
                 }
                 NavigationBar(containerColor = Color.White) {

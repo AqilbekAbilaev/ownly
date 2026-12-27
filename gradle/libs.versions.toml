@@ -9,6 +9,7 @@ compose-bom = "2026.12.00"
 activity = "1.13.1"
 lifecycle = "2.11.1"
 hamcrest = "3.0"
+exif = "1.4.2"
 
 [libraries]
 room-runtime = { module = "androidx.room3:room3-runtime", version.ref = "room" }
@@ -23,6 +24,7 @@ compose-ui = { module = "androidx.compose.ui:ui" }
 compose-tooling = { module = "androidx.compose.ui:ui-tooling-preview" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
 lifecycle-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+exif = { module = "androidx.exifinterface:exifinterface", version.ref = "exif" }
 hamcrest = { module = "org.hamcrest:hamcrest", version.ref = "hamcrest" }
 
 [plugins]
