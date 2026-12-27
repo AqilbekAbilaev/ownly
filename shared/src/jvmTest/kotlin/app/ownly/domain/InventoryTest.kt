@@ -234,4 +234,25 @@ class InventoryTest {
                 .thing("ŭnknown-${UUID.randomUUID()}")
         }
     }
+
+    @Test
+    fun handsBackTheLatestAddedThing() {
+        val tag = "ł-${UUID.randomUUID()}"
+        assertThat(
+            "Inventory did not hand back the thing added last",
+            Possessions(FakeClock(Random.nextLong()), FakeIds("first-${Random.nextInt()}", tag))
+                .with(Label("Plate ${Random.nextInt()}", Category("Kitchen"), ""), Place("Ćupboard"))
+                .with(Label("Glass ${Random.nextInt()}", Category("Kitchen"), ""), Place("Ćupboard"))
+                .latest()
+                .tagged(tag),
+            equalTo(true),
+        )
+    }
+
+    @Test
+    fun hasNoLatestThingWhenEmpty() {
+        assertFailsWith<NoSuchElementException>("Inventory handed back a latest thing while empty") {
+            Possessions(FakeClock(Random.nextLong()), FakeIds("e${Random.nextInt()}")).latest()
+        }
+    }
 }
