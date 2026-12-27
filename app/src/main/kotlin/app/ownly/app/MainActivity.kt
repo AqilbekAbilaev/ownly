@@ -102,12 +102,14 @@ fun Ownly(session: Session) {
                 Box(Modifier.weight(1f)) {
                     if (route == "review") {
                         ReviewScreen(inventory, { thing, verdict -> session.decide(thing, verdict) }, { session.undo() })
+                    } else if (route == "progress") {
+                        ProgressScreen(inventory, onOpen = { tag = it; route = "detail" })
                     } else {
                         ThingsScreen(inventory, onAdd = { route = "add" }, onOpen = { tag = it; route = "detail" })
                     }
                 }
                 NavigationBar(containerColor = Color.White) {
-                    listOf("things" to "Things", "review" to "Review").forEach { (key, label) ->
+                    listOf("things" to "Things", "review" to "Review", "progress" to "Progress").forEach { (key, label) ->
                         NavigationBarItem(
                             selected = route == key,
                             onClick = { route = key },
