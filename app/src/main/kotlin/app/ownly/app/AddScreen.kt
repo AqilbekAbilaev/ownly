@@ -93,6 +93,8 @@ fun AddScreen(
     val many = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
         if (uris.isNotEmpty()) keep(uris) { kept -> photo = kept.first(); drafts = kept.drop(1) }
     }
+    val changed = listOf("name" to name, "category" to category, "place" to place, "notes" to notes, "photo" to photo)
+        .any { (key, text) -> start.text(key) != text }
     fun save() = onSave(
         Label(name, Category(category), notes, if (photo.isEmpty()) NoPhoto() else Photo(photo)),
         if (place.isBlank()) Nowhere() else Place(place),
@@ -141,7 +143,10 @@ fun AddScreen(
             Field("Notes", notes, "Size, color, anything else", tall = true) { notes = it }
         }
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            LineButton("Save", Modifier.weight(1f).height(54.dp), enabled = name.isNotBlank() && !busy) { save(); onClose() }
+            LineButton("Save", Modifier.weight(1f).height(54.dp), enabled = name.isNotBlank() && !busy) {
+                if (again || changed) save()
+                onClose()
+            }
             if (again) {
                 SolidButton("Save and add next", Modifier.weight(1f).height(54.dp), enabled = name.isNotBlank() && !busy) {
                     save()

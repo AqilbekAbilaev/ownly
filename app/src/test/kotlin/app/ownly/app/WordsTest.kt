@@ -67,4 +67,9 @@ class WordsTest {
             equalTo("Added"),
         )
     }
+
+    @Test
+    fun namesAnEdit() {
+        assertThat("Edit was not named", chapter(Face().with("edited", Random.nextLong().toString())), equalTo("Edited"))
+    }
 }

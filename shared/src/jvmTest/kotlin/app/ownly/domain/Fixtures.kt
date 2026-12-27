@@ -38,6 +38,9 @@ class FakeLedger(private val notes: MutableList<String>) : Ledger {
     override fun revise(thing: Thing) {
         notes.add("revise ${thing.print(FakeCard()).text("tag")}")
     }
+    override fun move(thing: Thing) {
+        notes.add("move ${thing.print(FakeCard()).text("tag")}")
+    }
     override fun erase() {
         notes.add("erase")
     }

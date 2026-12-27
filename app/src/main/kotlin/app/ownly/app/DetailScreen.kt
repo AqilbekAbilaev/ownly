@@ -162,6 +162,6 @@ private fun Chapter(face: Face) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(8.dp).background(Ink, CircleShape))
         Text(chapter(face), fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
-        Text(brief(face.text("reviewed").ifEmpty { face.text("added") }), fontSize = 14.sp, color = Muted)
+        Text(brief(listOf("reviewed", "added", "edited").map { face.text(it) }.first { it.isNotEmpty() }), fontSize = 14.sp, color = Muted)
     }
 }

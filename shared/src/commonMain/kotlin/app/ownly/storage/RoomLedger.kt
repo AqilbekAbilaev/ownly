@@ -17,6 +17,7 @@ import app.ownly.domain.Card
 import app.ownly.domain.Category
 import app.ownly.domain.Clock
 import app.ownly.domain.Donated
+import app.ownly.domain.Edited
 import app.ownly.domain.Event
 import app.ownly.domain.Ids
 import app.ownly.domain.Inventory
@@ -48,6 +49,7 @@ interface Backup {
 
 /**
  * A ledger kept as one database row per event, replayed in order to rebuild the inventory.
+ * An edit stored without a moment changes the thing but stays out of its history.
  */
 class RoomLedger(private val vault: Vault) : Ledger, Backup {
     override fun admit(thing: Thing) {
@@ -89,25 +91,8 @@ class RoomLedger(private val vault: Vault) : Ledger, Backup {
             )
         }
     }
-    override fun revise(thing: Thing) {
-        val sheet = thing.print(Sheet())
-        wait {
-            vault.events().insert(
-                EventRow(
-                    0,
-                    sheet.text("tag"),
-                    "edited",
-                    0,
-                    sheet.text("name"),
-                    sheet.text("category"),
-                    sheet.text("notes"),
-                    sheet.text("place"),
-                    null,
-                    sheet.text("photo"),
-                ),
-            )
-        }
-    }
+    override fun revise(thing: Thing) = rewrite(thing, thing.print(Sheet()).number("edited"))
+    override fun move(thing: Thing) = rewrite(thing, 0)
     override fun erase() {
         wait { vault.events().dropLast() }
     }
@@ -119,6 +104,25 @@ class RoomLedger(private val vault: Vault) : Ledger, Backup {
     override fun inventory(clock: Clock, ids: Ids): Inventory = wait { vault.events().all() }
         .fold(Replay()) { replay, row -> replay.with(row) }
         .inventory(clock, ids)
+    private fun rewrite(thing: Thing, moment: Long) {
+        val sheet = thing.print(Sheet())
+        wait {
+            vault.events().insert(
+                EventRow(
+                    0,
+                    sheet.text("tag"),
+                    "edited",
+                    moment,
+                    sheet.text("name"),
+                    sheet.text("category"),
+                    sheet.text("notes"),
+                    sheet.text("place"),
+                    null,
+                    sheet.text("photo"),
+                ),
+            )
+        }
+    }
     private fun <T> wait(block: suspend () -> T): T = runBlocking { withTimeout(5.seconds) { block() } }
 }
 
@@ -190,7 +194,7 @@ class EventRow(
         photo.orEmpty(),
     )
     fun thing(): Thing = Belonging(tag, label(), spot(), Story(Added(moment)))
-    fun revision(thing: Thing): Thing = thing.revised(label(), spot())
+    fun revision(thing: Thing): Thing = thing.revised(label(), spot()).let { if (moment == 0L) it else it.decided(Edited(moment)) }
     private fun label(): Label = Label(
         name.orEmpty(),
         Category(category.orEmpty()),
@@ -216,7 +220,7 @@ interface Events {
     suspend fun insert(row: EventRow)
     @Query("SELECT * FROM events ORDER BY id")
     suspend fun all(): List<EventRow>
-    @Query("DELETE FROM events WHERE id = (SELECT MAX(id) FROM events WHERE kind != 'added')")
+    @Query("DELETE FROM events WHERE id = (SELECT MAX(id) FROM events WHERE kind NOT IN ('added', 'edited'))")
     suspend fun dropLast()
     @Query("DELETE FROM events")
     suspend fun clear()
