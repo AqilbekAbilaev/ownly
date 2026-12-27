@@ -1,6 +1,6 @@
 [versions]
-# Checked against Maven Central before the first build.
-kotlin = "2.2.21"
+# Latest stable on Maven Central, Dec 2026.
+kotlin = "2.5.0"
 
 [plugins]
 kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }

@@ -24,6 +24,5 @@ A personal inventory app for living with fewer things. You log everything you ow
 
 ## Status
 
-- Done: tests for adding items, review decisions and undo, browsing and filters (`shared/src/commonTest`).
-- Next: run them red, then implement `Inventory`, `Item`, `Category`, `Status`, `Decision`, `ItemId`, `Clock` and `IdGenerator` in `shared/src/commonMain/kotlin/app/ownly/domain` until all pass.
-- Check the Kotlin version in `gradle/libs.versions.toml` against Maven Central before the first build.
+- Done: in-memory domain (`Inventory`, `Item`, `Category`, `Status`, `Decision`): adding items, review decisions with undo, let-go history, browsing, filters and place suggestions. 22 tests, all passing.
+- Next: storage with Room (KMP), tests first, so the inventory survives closing the app.
