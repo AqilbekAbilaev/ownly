@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
@@ -108,6 +109,7 @@ fun Field(
     hint: String,
     modifier: Modifier = Modifier,
     strong: Boolean = false,
+    tall: Boolean = false,
     onChange: (String) -> Unit,
 ) {
     val source = remember { MutableInteractionSource() }
@@ -128,9 +130,10 @@ fun Field(
             ),
             Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .heightIn(min = 48.dp)
                 .border(if (strong || focused) 1.5.dp else 1.dp, if (strong || focused) Ink else Line, shape)
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            tall,
             onChange,
         )
     }
@@ -151,6 +154,7 @@ fun SearchField(value: String, modifier: Modifier = Modifier, onChange: (String)
             remember { MutableInteractionSource() },
             TextStyle(fontFamily = Inter, fontSize = 15.sp, color = Ink),
             Modifier.weight(1f).height(44.dp),
+            false,
             onChange,
         )
     }
@@ -164,12 +168,13 @@ private fun Entry(
     source: MutableInteractionSource,
     style: TextStyle,
     modifier: Modifier,
+    tall: Boolean,
     onChange: (String) -> Unit,
 ) {
     BasicTextField(
         value = value,
         onValueChange = onChange,
-        singleLine = true,
+        singleLine = !tall,
         textStyle = style,
         cursorBrush = SolidColor(Ink),
         interactionSource = source,

@@ -55,8 +55,7 @@ fun ReviewScreen(
     modifier: Modifier = Modifier,
 ) {
     var set by remember { mutableStateOf("All") }
-    var queue by remember { mutableStateOf(emptyList<String>()) }
-    var done by remember { mutableStateOf(emptyList<Pair<String, String>>()) }
+    var round by remember { mutableStateOf(Round(emptyList())) }
     var selling by remember { mutableStateOf(false) }
     val sets = listOf("All") + names.filter { inventory.count(Category(it)) > 0 } + inventory.places().map { "At $it" }
     fun query(name: String): Query = when {
@@ -66,38 +65,39 @@ fun ReviewScreen(
     }
     fun start(name: String) {
         set = name
-        queue = inventory.due(query(name)).map { it.print(Face()).text("tag") }
-        done = emptyList()
+        round = Round(inventory.due(query(name)).map { it.print(Face()).text("tag") })
     }
     LaunchedEffect(inventory.count() > 0) {
-        if (queue.isEmpty()) start(set)
+        if (round.size() == 0) start(set)
     }
-    val current = queue.drop(done.size).firstOrNull()
+    val current = round.left().firstOrNull()
+    val position = minOf(round.done() + 1, round.size())
     val share by animateFloatAsState(
-        if (queue.isEmpty()) 0f else minOf(done.size + 1, queue.size).toFloat() / queue.size,
+        if (round.size() == 0) 0f else position.toFloat() / round.size(),
         brisk(),
         label = "share",
     )
     fun decide(verdict: Verdict) {
-        current?.let {
-            done = done + (verdict.event(0).print(Face()).text("status").ifEmpty { "kept" } to inventory.thing(it).print(Face()).text("name"))
+        current?.takeIf { it in round.left() }?.let {
+            val word = verdict.event(0).print(Face()).text("status").ifEmpty { "kept" }
+            round = round.with(it, "$word “${inventory.thing(it).print(Face()).text("name")}”")
             onDecide(it, verdict)
         }
     }
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             SetPicker(set, sets, Modifier.weight(1f)) { start(it) }
-            if (queue.isNotEmpty()) {
-                Text("${minOf(done.size + 1, queue.size)} of ${queue.size}", fontSize = 14.sp, color = Muted)
+            if (round.size() > 0) {
+                Text("$position of ${round.size()}", fontSize = 14.sp, color = Muted)
             }
         }
         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Rule)) {
-            if (queue.isNotEmpty()) {
+            if (round.size() > 0) {
                 Box(Modifier.fillMaxWidth(share).height(6.dp).background(Ink))
             }
         }
         AnimatedContent(
-            done.size to current,
+            round.done() to current,
             Modifier.weight(1f),
             transitionSpec = { if (targetState.first == initialState.first) swap() else deal(targetState.first > initialState.first) },
             label = "card",
@@ -108,7 +108,7 @@ fun ReviewScreen(
                     Text("Tap the title to pick another set, or come back later.", color = Muted, modifier = Modifier.padding(top = 6.dp))
                 }
             } else {
-                val face = remember(tag) { inventory.thing(tag).print(Face()) }
+                val face = remember(tag, inventory.takeIf { tag == current }) { inventory.thing(tag).print(Face()) }
                 Column(
                     Modifier.fillMaxSize().padding(top = 18.dp, bottom = 14.dp).clip(RoundedCornerShape(24.dp)).background(Tile),
                 ) {
@@ -154,10 +154,10 @@ fun ReviewScreen(
             }
         }
         Box(Modifier.fillMaxWidth().padding(top = 14.dp).height(44.dp), contentAlignment = Alignment.Center) {
-            AnimatedContent(done.lastOrNull(), transitionSpec = { swap() }, label = "undo") { last ->
-                if (last != null) {
-                    TextButton(onClick = { if (last == done.lastOrNull()) { onUndo(); done = done.dropLast(1) } }) {
-                        Text("Undo last: ${last.first} “${last.second}”", color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            AnimatedContent(round.last(), transitionSpec = { swap() }, label = "undo") { last ->
+                if (last.isNotEmpty()) {
+                    TextButton(onClick = { if (last == round.last()) { onUndo(); round = round.undone() } }) {
+                        Text("Undo last: $last", color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
