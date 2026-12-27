@@ -86,4 +86,18 @@ class StoredTest {
             equalTo(true),
         )
     }
+
+    @Test
+    fun tellsTheLedgerAboutAnEdit() {
+        val tag = "ę-${UUID.randomUUID()}"
+        val ledger = FakeLedger()
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), ledger)
+            .with(Label("Desk ${Random.nextInt()}", Category("Furniture"), ""), Nowhere())
+            .revised(tag, Label("Standing desk ${Random.nextInt()}", Category("Furniture"), ""), Place("Office"))
+        assertThat(
+            "Stored inventory did not tell its ledger about the edit",
+            ledger.lines(),
+            contains("admit $tag", "revise $tag"),
+        )
+    }
 }

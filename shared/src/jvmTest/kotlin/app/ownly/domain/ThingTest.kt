@@ -118,7 +118,7 @@ class ThingTest {
                 Nowhere(),
                 Story(Added(Random.nextLong())),
             )
-                .decided(Sold(Random.nextLong(), amount))
+                .decided(Sold(Random.nextLong(), Amount(amount)))
                 .print(FakeCard())
                 .text("amount"),
             equalTo(amount.toString()),
@@ -135,10 +135,41 @@ class ThingTest {
                 Nowhere(),
                 Story(Added(Random.nextLong())),
             )
-                .decided(Sold(Random.nextLong(), Random.nextLong(0, 100)))
+                .decided(Sold(Random.nextLong(), Amount(Random.nextLong(0, 100))))
                 .undone()
                 .owned(),
             equalTo(true),
         )
+    }
+
+    @Test
+    fun printsItsNewPlaceAfterARevision() {
+        assertThat(
+            "Thing did not print the place it was moved to",
+            Belonging(
+                "t${Random.nextInt()}",
+                Label("Box ${Random.nextInt()}", Category("Other"), ""),
+                Place("Attic"),
+                Story(Added(Random.nextLong())),
+            )
+                .revised(Label("Box ${Random.nextInt()}", Category("Other"), ""), Place("Çellar"))
+                .print(FakeCard())
+                .text("place"),
+            equalTo("Çellar"),
+        )
+    }
+
+    @Test
+    fun refusesARevisionOnceLetGo() {
+        assertFailsWith<IllegalStateException>("Thing accepted an edit after it was let go") {
+            Belonging(
+                "t${Random.nextInt()}",
+                Label("Old ${Random.nextInt()}", Category("Other"), ""),
+                Nowhere(),
+                Story(Added(Random.nextLong())),
+            )
+                .decided(Trashed(Random.nextLong()))
+                .revised(Label("New ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+        }
     }
 }

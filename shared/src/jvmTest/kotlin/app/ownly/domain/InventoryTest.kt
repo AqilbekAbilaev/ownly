@@ -107,7 +107,7 @@ class InventoryTest {
             "Inventory did not bring back the thing after undo",
             Possessions(FakeClock(Random.nextLong()), FakeIds(tag))
                 .with(Label("Jeans ${Random.nextInt()}", Category("Clothes"), ""), Nowhere())
-                .decided(tag, Sell(Random.nextLong(0, 1_000_000)))
+                .decided(tag, Sell(Amount(Random.nextLong(0, 1_000_000))))
                 .undone()
                 .count(),
             equalTo(1),
@@ -254,5 +254,49 @@ class InventoryTest {
         assertFailsWith<NoSuchElementException>("Inventory handed back a latest thing while empty") {
             Possessions(FakeClock(Random.nextLong()), FakeIds("e${Random.nextInt()}")).latest()
         }
+    }
+
+    @Test
+    fun showsTheNewNameAfterAnEdit() {
+        val tag = "é-${UUID.randomUUID()}"
+        val name = "Ŋew name ${UUID.randomUUID()}"
+        assertThat(
+            "Inventory did not show the edited name",
+            Possessions(FakeClock(Random.nextLong()), FakeIds(tag))
+                .with(Label("Old name ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+                .revised(tag, Label(name, Category("Other"), ""), Nowhere())
+                .thing(tag)
+                .print(FakeCard())
+                .text("name"),
+            equalTo(name),
+        )
+    }
+
+    @Test
+    fun rejectsAnEditWithABlankName() {
+        val tag = "ƀ-${UUID.randomUUID()}"
+        assertFailsWith<IllegalArgumentException>("Inventory accepted an edit with a blank name") {
+            Possessions(FakeClock(Random.nextLong()), FakeIds(tag))
+                .with(Label("Named ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+                .revised(tag, Label("  ", Category("Other"), ""), Nowhere())
+        }
+    }
+
+    @Test
+    fun keepsAnEditWhenTheLastDecisionIsUndone() {
+        val tag = "ǩ-${UUID.randomUUID()}"
+        val name = "Ŕenamed ${UUID.randomUUID()}"
+        assertThat(
+            "Undo took back an edit instead of only the decision",
+            Possessions(FakeClock(Random.nextLong()), FakeIds(tag))
+                .with(Label("Before ${Random.nextInt()}", Category("Tools"), ""), Nowhere())
+                .decided(tag, Keep())
+                .revised(tag, Label(name, Category("Tools"), ""), Nowhere())
+                .undone()
+                .thing(tag)
+                .print(FakeCard())
+                .text("name"),
+            equalTo(name),
+        )
     }
 }
