@@ -1,6 +1,9 @@
 package app.ownly.app
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -9,13 +12,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,9 +28,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.ownly.domain.AtPlace
 import app.ownly.domain.Category
@@ -53,8 +55,7 @@ fun ReviewScreen(
     modifier: Modifier = Modifier,
 ) {
     var set by remember { mutableStateOf("All") }
-    var queue by remember { mutableStateOf(emptyList<String>()) }
-    var done by remember { mutableStateOf(emptyList<String>()) }
+    var round by remember { mutableStateOf(Round(emptyList())) }
     var selling by remember { mutableStateOf(false) }
     val sets = listOf("All") + names.filter { inventory.count(Category(it)) > 0 } + inventory.places().map { "At $it" }
     fun query(name: String): Query = when {
@@ -64,91 +65,128 @@ fun ReviewScreen(
     }
     fun start(name: String) {
         set = name
-        queue = inventory.due(query(name)).map { it.print(Face()).text("tag") }
-        done = emptyList()
+        round = Round(inventory.due(query(name)).map { it.print(Face()).text("tag") })
     }
     LaunchedEffect(inventory.count() > 0) {
-        if (queue.isEmpty()) start(set)
+        if (round.size() == 0) start(set)
     }
-    val current = queue.firstOrNull { it !in done }
+    val current = round.left().firstOrNull()
+    val position = minOf(round.done() + 1, round.size())
+    val share by animateFloatAsState(
+        if (round.size() == 0) 0f else position.toFloat() / round.size(),
+        brisk(),
+        label = "share",
+    )
     fun decide(verdict: Verdict) {
-        current?.let { onDecide(it, verdict); done = done + it }
+        current?.takeIf { it in round.left() }?.let {
+            val word = verdict.event(0).print(Face()).text("status").ifEmpty { "kept" }
+            round = round.with(it, "$word “${inventory.thing(it).print(Face()).text("name")}”")
+            onDecide(it, verdict)
+        }
     }
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 24.dp), verticalAlignment = Alignment.Bottom) {
-            Text("Review: $set", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.weight(1f))
-            Text("${done.size} of ${queue.size}", color = Muted)
-        }
-        LinearProgressIndicator(
-            progress = { if (queue.isEmpty()) 0f else done.size.toFloat() / queue.size },
-            color = Ink,
-            trackColor = Line,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(sets) { name -> Chip(name, set == name) { start(name) } }
-        }
-        if (current == null) {
-            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(if (inventory.count() == 0) "Add some things first." else "All reviewed.", fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("Pick another set above, or come back later.", color = Muted, modifier = Modifier.padding(top = 6.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            SetPicker(set, sets, Modifier.weight(1f)) { start(it) }
+            if (round.size() > 0) {
+                Text("$position of ${round.size()}", fontSize = 14.sp, color = Muted)
             }
-        } else {
-            val face = inventory.thing(current).print(Face())
-            Column(
-                Modifier.weight(1f).fillMaxWidth().padding(vertical = 14.dp).clip(RoundedCornerShape(24.dp)).background(Tile),
-            ) {
-                Picture(
-                    face.text("photo").takeIf { it.isNotEmpty() }?.let { album.file(it) },
-                    face.text("name"),
-                    96.sp,
-                    Modifier.weight(1f).fillMaxWidth(),
-                )
-                Column(Modifier.padding(20.dp)) {
-                    Text(face.text("name"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink)
-                    Text(
-                        listOf(
-                            face.text("place"),
-                            "added ${day(face.text("added"))}",
-                            face.text("reviewed").let { if (it.isEmpty()) "first review" else "reviewed ${day(it)}" },
-                        ).filter { it.isNotEmpty() }.joinToString(" · "),
-                        color = Muted,
-                        fontSize = 14.sp,
+        }
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Rule)) {
+            if (round.size() > 0) {
+                Box(Modifier.fillMaxWidth(share).height(6.dp).background(Ink))
+            }
+        }
+        AnimatedContent(
+            round.done() to current,
+            Modifier.weight(1f),
+            transitionSpec = { if (targetState.first == initialState.first) swap() else deal(targetState.first > initialState.first) },
+            label = "card",
+        ) { (_, tag) ->
+            if (tag == null) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Heading(if (inventory.count() == 0) "Add some things first" else "All reviewed", 22.sp)
+                    Text("Tap the title to pick another set, or come back later.", color = Muted, modifier = Modifier.padding(top = 6.dp))
+                }
+            } else {
+                val face = remember(tag, inventory.takeIf { tag == current }) { inventory.thing(tag).print(Face()) }
+                Column(
+                    Modifier.fillMaxSize().padding(top = 18.dp, bottom = 14.dp).clip(RoundedCornerShape(24.dp)).background(Tile),
+                ) {
+                    Picture(
+                        face.text("photo").takeIf { it.isNotEmpty() }?.let { album.file(it) },
+                        face.text("name"),
+                        face.text("category"),
+                        110.dp,
+                        1f,
+                        Modifier.weight(1f).fillMaxWidth(),
                     )
-                    Text(
-                        "Do I use it? Would I buy it again today? Would I miss it?",
-                        color = Ink,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
+                    Column(Modifier.padding(start = 20.dp, top = if (face.text("photo").isEmpty()) 0.dp else 16.dp, end = 20.dp, bottom = 20.dp)) {
+                        Heading(face.text("name"), 24.sp)
+                        Text(
+                            listOf(
+                                face.text("place"),
+                                "added ${brief(face.text("added"))}",
+                                face.text("reviewed").let { if (it.isEmpty()) "first review" else "reviewed ${brief(it)}" },
+                            ).filter { it.isNotEmpty() }.joinToString(" · "),
+                            color = Muted,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                        Text(
+                            "Do I use it? Would I buy it again today? Would I miss it?",
+                            color = Soft,
+                            fontSize = 14.sp,
+                            lineHeight = 1.5.em,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
                 }
             }
+        }
+        if (current != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Button(
-                    onClick = { decide(Keep()) },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
-                    modifier = Modifier.weight(1f).height(56.dp),
-                ) { Text("Keep", fontWeight = FontWeight.SemiBold) }
-                OutlinedButton(onClick = { decide(Donate()) }, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f).height(56.dp)) {
-                    Text("Donate", color = Ink, fontWeight = FontWeight.SemiBold)
-                }
+                SolidButton("Keep", Modifier.weight(1f).height(56.dp)) { decide(Keep()) }
+                LineButton("Donate", Modifier.weight(1f).height(56.dp)) { decide(Donate()) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 10.dp)) {
-                OutlinedButton(onClick = { selling = true }, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f).height(56.dp)) {
-                    Text("Sell", color = Ink, fontWeight = FontWeight.SemiBold)
-                }
-                OutlinedButton(onClick = { decide(Trash()) }, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f).height(56.dp)) {
-                    Text("Trash", color = Accent, fontWeight = FontWeight.SemiBold)
+                LineButton("Sell", Modifier.weight(1f).height(56.dp)) { selling = true }
+                LineButton("Trash", Modifier.weight(1f).height(56.dp), Accent) { decide(Trash()) }
+            }
+        }
+        Box(Modifier.fillMaxWidth().padding(top = 14.dp).height(44.dp), contentAlignment = Alignment.Center) {
+            AnimatedContent(round.last(), transitionSpec = { swap() }, label = "undo") { last ->
+                if (last.isNotEmpty()) {
+                    TextButton(onClick = { if (last == round.last()) { onUndo(); round = round.undone() } }) {
+                        Text("Undo last: $last", color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }
-        TextButton(
-            onClick = { onUndo(); done = done.dropLast(1) },
-            enabled = done.isNotEmpty(),
-            modifier = Modifier.align(Alignment.CenterHorizontally),
-        ) { Text("Undo last decision", color = Muted) }
     }
     if (selling) {
         LetGoDialog({ selling = false }) { verdict -> selling = false; decide(verdict) }
+    }
+}
+
+@Composable
+private fun SetPicker(set: String, sets: List<String>, modifier: Modifier, onPick: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        Row(
+            Modifier.clickable(onClickLabel = "Change set") { open = true },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Heading("Review: $set", 28.sp, Modifier.weight(1f, fill = false))
+            Icon(DownIcon, "Change set", tint = Muted, modifier = Modifier.size(18.dp))
+        }
+        DropdownMenu(open, { open = false }) {
+            sets.forEach { name ->
+                DropdownMenuItem(
+                    text = { Text(name, color = Ink, fontWeight = if (name == set) FontWeight.SemiBold else FontWeight.Normal) },
+                    onClick = { open = false; onPick(name) },
+                )
+            }
+        }
     }
 }

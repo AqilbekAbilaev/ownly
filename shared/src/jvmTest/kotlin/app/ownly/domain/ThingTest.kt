@@ -172,4 +172,22 @@ class ThingTest {
                 .revised(Label("New ${Random.nextInt()}", Category("Other"), ""), Nowhere())
         }
     }
+
+    @Test
+    fun printsAChapterForEveryDecision() {
+        assertThat(
+            "Thing did not print one chapter for each thing that happened to it",
+            Belonging(
+                "t${Random.nextInt()}",
+                Label("Çap ${Random.nextInt()}", Category("Clothes"), ""),
+                Nowhere(),
+                Story(Added(Random.nextLong())),
+            )
+                .decided(Kept(Random.nextLong()))
+                .decided(Donated(Random.nextLong()))
+                .chapters(FakeCard())
+                .size,
+            equalTo(3),
+        )
+    }
 }

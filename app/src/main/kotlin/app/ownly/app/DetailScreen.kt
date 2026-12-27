@@ -9,14 +9,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -31,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.ownly.domain.Amount
@@ -39,13 +45,11 @@ import app.ownly.domain.NoPrice
 import app.ownly.domain.Sell
 import app.ownly.domain.Trash
 import app.ownly.domain.Verdict
-import java.time.Instant
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 @Composable
 fun DetailScreen(
     face: Face,
+    chapters: List<Face>,
     album: Album,
     onBack: () -> Unit,
     onEdit: () -> Unit,
@@ -59,39 +63,51 @@ fun DetailScreen(
             Picture(
                 face.text("photo").takeIf { it.isNotEmpty() }?.let { album.file(it) },
                 face.text("name"),
-                96.sp,
+                face.text("category"),
+                120.dp,
+                1f,
                 Modifier.fillMaxSize(),
             )
-            TextButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
-                Text("Back", color = Ink)
-            }
+            IconButton(
+                onClick = onBack,
+                colors = IconButtonDefaults.iconButtonColors(containerColor = Color.White, contentColor = Ink),
+                modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 16.dp, top = 8.dp).size(44.dp),
+            ) { Icon(BackIcon, "Back", modifier = Modifier.size(20.dp)) }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp)) {
-            Text(face.text("name"), fontSize = 30.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(start = 20.dp, top = 22.dp, end = 20.dp)) {
+            Heading(face.text("name"), 30.sp)
             Text(
                 listOf(face.text("category"), face.text("place")).filter { it.isNotEmpty() }.joinToString(" · "),
+                fontSize = 15.sp,
                 color = Muted,
-                modifier = Modifier.padding(top = 4.dp, bottom = 12.dp),
+                modifier = Modifier.padding(top = 6.dp, bottom = 18.dp),
             )
+            HorizontalDivider(color = Rule)
             Fact("Notes", face.text("notes").ifEmpty { "None" })
             Fact("Added", day(face.text("added")))
-            Fact("Last reviewed", face.text("reviewed").let { if (it.isEmpty()) "Not yet" else day(it) })
+            Fact("Last reviewed", face.text("reviewed").let { if (it.isEmpty()) "Not yet" else "${day(it)} · ${if (owned) "kept" else face.text("status")}" })
             Fact("Status", face.text("status").replaceFirstChar { it.uppercase() })
             if (face.text("amount").isNotEmpty()) {
-                Fact("Sold for", "${face.text("amount")} UZS")
+                Fact("Sold for", money(face.text("amount")))
+            }
+            Text(
+                "History",
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Muted,
+                modifier = Modifier.padding(top = 18.dp, bottom = 10.dp),
+            )
+            Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                chapters.reversed().forEach { Chapter(it) }
             }
         }
         if (owned) {
-            Row(Modifier.fillMaxWidth().padding(20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(onClick = onEdit, shape = RoundedCornerShape(16.dp), modifier = Modifier.weight(1f).height(54.dp)) {
-                    Text("Edit", color = Ink, fontWeight = FontWeight.SemiBold)
-                }
-                Button(
-                    onClick = { leaving = true },
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Color.White),
-                    modifier = Modifier.weight(1f).height(54.dp),
-                ) { Text("Let go", fontWeight = FontWeight.SemiBold) }
+            Row(
+                Modifier.fillMaxWidth().padding(start = 20.dp, top = 12.dp, end = 20.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                LineButton("Edit", Modifier.weight(1f).height(54.dp), onClick = onEdit)
+                SolidButton("Let go", Modifier.weight(1f).height(54.dp), Accent) { leaving = true }
             }
         }
     }
@@ -133,14 +149,19 @@ fun LetGoDialog(onDismiss: () -> Unit, onChoose: (Verdict) -> Unit) {
 @Composable
 fun Fact(label: String, value: String) {
     Column {
-        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, color = Muted)
-            Text(value, color = Ink)
+        Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Text(label, fontSize = 15.sp, color = Muted)
+            Text(value, fontSize = 15.sp, color = Ink, textAlign = TextAlign.End, modifier = Modifier.weight(1f))
         }
-        HorizontalDivider(color = Line)
+        HorizontalDivider(color = Rule)
     }
 }
 
-fun day(millis: String): String = millis.toLongOrNull()?.let {
-    DateTimeFormatter.ofPattern("d MMM yyyy").format(Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()))
-} ?: ""
+@Composable
+private fun Chapter(face: Face) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).background(Ink, CircleShape))
+        Text(chapter(face), fontSize = 14.sp, color = Ink, modifier = Modifier.weight(1f))
+        Text(brief(face.text("reviewed").ifEmpty { face.text("added") }), fontSize = 14.sp, color = Muted)
+    }
+}

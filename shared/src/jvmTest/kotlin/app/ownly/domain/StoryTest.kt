@@ -140,4 +140,16 @@ class StoryTest {
             equalTo(moment),
         )
     }
+
+    @Test
+    fun printsEveryEventOnItsOwnCard() {
+        val moment = Random.nextLong()
+        assertThat(
+            "Story did not print each event on a card of its own",
+            Story(Added(Random.nextLong())).with(Kept(moment)).with(Kept(Random.nextLong()))
+                .chapters(FakeCard())[1]
+                .text("reviewed"),
+            equalTo(moment.toString()),
+        )
+    }
 }

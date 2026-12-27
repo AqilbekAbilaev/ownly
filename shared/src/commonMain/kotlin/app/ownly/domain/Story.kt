@@ -5,6 +5,7 @@ package app.ownly.domain
  */
 interface History {
     fun <C : Card<C>> print(card: C): C
+    fun <C : Card<C>> chapters(card: C): List<C>
     fun with(event: Event): History
     fun undone(): History
     fun over(): Boolean
@@ -37,6 +38,7 @@ interface Verdict {
 class Story(private val events: List<Event>) : History {
     constructor(first: Event) : this(listOf(first))
     override fun <C : Card<C>> print(card: C): C = events.fold(card) { sheet, event -> event.print(sheet) }
+    override fun <C : Card<C>> chapters(card: C): List<C> = events.map { it.print(card) }
     override fun with(event: Event): History = Story(events + event)
     override fun undone(): History {
         check(events.size > 1) { "Story cannot undo the moment its thing was added" }

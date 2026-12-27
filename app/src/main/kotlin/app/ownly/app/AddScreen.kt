@@ -4,31 +4,38 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -46,6 +53,7 @@ import app.ownly.domain.Nowhere
 import app.ownly.domain.Photo
 import app.ownly.domain.Place
 import app.ownly.domain.Spot
+import java.io.File
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -56,6 +64,7 @@ fun AddScreen(
     names: List<String>,
     again: Boolean,
     places: List<String>,
+    today: Int,
     onSave: (Label, Spot) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
@@ -84,98 +93,110 @@ fun AddScreen(
     val many = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
         if (uris.isNotEmpty()) keep(uris) { kept -> photo = kept.first(); drafts = kept.drop(1) }
     }
-    var today by remember { mutableIntStateOf(0) }
     fun save() = onSave(
         Label(name, Category(category), notes, if (photo.isEmpty()) NoPhoto() else Photo(photo)),
         if (place.isBlank()) Nowhere() else Place(place),
     )
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onClose) { Text("Cancel", color = Muted) }
-            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, modifier = Modifier.weight(1f).padding(start = 40.dp))
+        Box(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp).height(44.dp)) {
+            TextButton(onClick = onClose, contentPadding = PaddingValues(0.dp), modifier = Modifier.align(Alignment.CenterStart)) {
+                Text("Cancel", fontSize = 16.sp, fontWeight = FontWeight.Normal, color = Muted)
+            }
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = Ink, modifier = Modifier.align(Alignment.Center))
             Text(
-                listOf(if (today > 0) "$today added" else "", if (drafts.isNotEmpty()) "${drafts.size} photos waiting" else "")
+                listOf(if (again && today > 0) "$today today" else "", if (drafts.isNotEmpty()) "${drafts.size} waiting" else "")
                     .filter { it.isNotEmpty() }
                     .joinToString(" · "),
                 color = Muted,
                 fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.CenterEnd),
             )
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Picture(
+        Column(
+            Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            PhotoBox(
                 photo.takeIf { it.isNotEmpty() }?.let { album.file(it) },
-                if (busy) "…" else "+",
-                40.sp,
-                Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(20.dp)),
-                720,
+                busy,
+                onShoot = { camera.launch(album.shot()) },
+                onChoose = {
+                    val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    if (again && photo.isEmpty()) many.launch(request) else gallery.launch(request)
+                },
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { camera.launch(album.shot()) }, enabled = !busy) { Text("Take photo", color = Ink) }
-                OutlinedButton(
-                    onClick = { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                    enabled = !busy,
-                ) { Text("Choose", color = Ink) }
-                if (again) {
-                    OutlinedButton(
-                        onClick = { many.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
-                        enabled = !busy,
-                    ) { Text("Pick many", color = Ink) }
+            Field("Name", name, "What is it?", strong = true) { name = it }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("Category", color = Muted, fontSize = 13.sp)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    (names + listOf(category).filter { it !in names }).forEach { option -> Chip(option, category == option) { category = option } }
                 }
             }
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = it },
-                label = { Text("Name") },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Text("Category", color = Muted, fontSize = 13.sp)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                (names + listOf(category).filter { it !in names }).forEach { option -> Chip(option, category == option) { category = option } }
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Field("Place", place, "Where is it kept?") { place = it }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(places.take(6)) { option -> Hint(option, place.trim() == option) { place = option } }
+                }
             }
-            OutlinedTextField(
-                value = place,
-                onValueChange = { place = it },
-                label = { Text("Where it's kept") },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                places.take(6).forEach { option -> Chip(option, place.trim() == option) { place = option } }
+            Field("Notes", notes, "Size, color, anything else", tall = true) { notes = it }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LineButton("Save", Modifier.weight(1f).height(54.dp), enabled = name.isNotBlank() && !busy) { save(); onClose() }
+            if (again) {
+                SolidButton("Save and add next", Modifier.weight(1f).height(54.dp), enabled = name.isNotBlank() && !busy) {
+                    save()
+                    name = ""
+                    notes = ""
+                    photo = drafts.firstOrNull().orEmpty()
+                    drafts = drafts.drop(1)
+                }
             }
-            OutlinedTextField(
-                value = notes,
-                onValueChange = { notes = it },
-                label = { Text("Notes") },
-                placeholder = { Text("Size, color, anything else") },
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
+        }
+    }
+}
+
+@Composable
+private fun PhotoBox(file: File?, busy: Boolean, onShoot: () -> Unit, onChoose: () -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
+    if (file == null) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .height(160.dp)
+                .clip(shape)
+                .background(Color(0xFFF7F7F4))
+                .drawBehind {
+                    drawRoundRect(
+                        Color(0xFFCFCFC9),
+                        cornerRadius = CornerRadius(20.dp.toPx()),
+                        style = Stroke(3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+                    )
+                }
+                .clickable(enabled = !busy, onClick = onShoot),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(CameraIcon, null, tint = Soft, modifier = Modifier.size(34.dp))
+            Text(
+                if (busy) "Saving photo…" else "Take photo",
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                color = Soft,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            Text(
+                "or choose from gallery · optional",
+                fontSize = 13.sp,
+                color = Muted,
+                modifier = Modifier.clickable(enabled = !busy, onClick = onChoose).padding(horizontal = 16.dp, vertical = 10.dp),
             )
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(
-                onClick = { save(); onClose() },
-                enabled = name.isNotBlank(),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.weight(1f).height(54.dp),
-            ) { Text("Save", color = Ink, fontWeight = FontWeight.SemiBold) }
-            if (again) {
-                Button(
-                    onClick = {
-                        save()
-                        name = ""
-                        notes = ""
-                        today += 1
-                        photo = drafts.firstOrNull().orEmpty()
-                        drafts = drafts.drop(1)
-                    },
-                    enabled = name.isNotBlank(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
-                    modifier = Modifier.weight(1f).height(54.dp),
-                ) { Text("Save and add next", fontWeight = FontWeight.SemiBold) }
+    } else {
+        Box(Modifier.fillMaxWidth().height(160.dp).clip(shape)) {
+            Picture(file, "Photo", "", 44.dp, 1.5f, Modifier.fillMaxSize(), 720)
+            Row(Modifier.align(Alignment.BottomCenter).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("Retake", false) { if (!busy) onShoot() }
+                Chip("Gallery", false) { if (!busy) onChoose() }
             }
         }
     }
