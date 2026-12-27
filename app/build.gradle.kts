@@ -30,7 +30,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.room.runtime)
     implementation(libs.sqlite.bundled)
-    testImplementation(kotlin("test"))
+    testImplementation(kotlin("test-junit"))
     testImplementation(libs.hamcrest)
     testImplementation(libs.coroutines.test)
 }

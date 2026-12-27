@@ -73,4 +73,17 @@ class StoredTest {
                 .with(Label(" \t", Category("Other"), ""), Nowhere())
         }
     }
+
+    @Test
+    fun handsBackAThingByItsTag() {
+        val tag = "ŝ-${UUID.randomUUID()}"
+        assertThat(
+            "Stored inventory did not hand back the thing with the asked tag",
+            Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), FakeLedger())
+                .with(Label("Sock ${Random.nextInt()}", Category("Clothes"), ""), Nowhere())
+                .thing(tag)
+                .tagged(tag),
+            equalTo(true),
+        )
+    }
 }
