@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.biometric.BiometricPrompt
@@ -218,7 +219,7 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
                             false,
                             inventory.places(),
                             today,
-                            { label, spot -> session.revise(tag, label, spot) },
+                            { label, spot -> if (route == "edit") session.revise(tag, label, spot) },
                             { open("detail") },
                         )
                     }
@@ -240,7 +241,11 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
                                 extra = {
                                     Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Text("Lock with fingerprint or PIN", color = Ink, modifier = Modifier.weight(1f))
-                                        Switch(checked = locking, onCheckedChange = onLock)
+                                        Switch(
+                                            checked = locking,
+                                            onCheckedChange = onLock,
+                                            colors = SwitchDefaults.colors(uncheckedThumbColor = Muted, uncheckedBorderColor = Muted),
+                                        )
                                     }
                                     BackupSection(keeper)
                                 },
