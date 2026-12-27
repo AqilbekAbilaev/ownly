@@ -6,6 +6,7 @@ import app.ownly.domain.Donate
 import app.ownly.domain.Ids
 import app.ownly.domain.Label
 import app.ownly.domain.Nowhere
+import app.ownly.domain.Place
 import app.ownly.domain.Possessions
 import java.util.UUID
 import kotlin.random.Random
@@ -15,6 +16,7 @@ import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.hamcrest.MatcherAssert.assertThat
+import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.emptyString
 import org.hamcrest.Matchers.equalTo
 import org.hamcrest.Matchers.not
@@ -93,6 +95,19 @@ class SessionTest {
         session.add(Label(" \t ", Category("Other"), ""), Nowhere())
         advanceUntilIdle()
         assertThat("Session kept quiet about a change that failed", session.problem().value, not(emptyString()))
+    }
+
+    @Test
+    fun showsAnEdit() = runTest {
+        val tag = "e-${UUID.randomUUID()}"
+        val session = Session(this, StandardTestDispatcher(testScheduler)) {
+            Possessions(FixedClock(Random.nextLong()), ListedIds(tag))
+                .with(Label("Mug ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+        }
+        advanceUntilIdle()
+        session.revise(tag, Label("Mug ${Random.nextInt()}", Category("Kitchen"), ""), Place("Shelf"))
+        advanceUntilIdle()
+        assertThat("Session did not show the edited place", session.inventory().value.places(), contains("Shelf"))
     }
 }
 
