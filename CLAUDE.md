@@ -124,5 +124,6 @@ The storage layer may use nullable columns and property accessors where Room req
 
 ## Status
 
-- Done: the domain follows the rules above (issue #1). Things are composed of a tag, a label, a spot and a story; the inventory is immutable; everything prints onto a card. 47 tests, all passing.
-- Next: storage with Room, tests first, so the inventory survives closing the app.
+- Done: the domain follows the rules above (issue #1).
+- Done: storage (issue #6). `Stored` wraps an inventory and tells a `Ledger` about each change; `RoomLedger` keeps one database row per event and replays them to rebuild the inventory. Tests run against a real SQLite file. 61 tests, all passing.
+- Next: the Android app module with the first screens, so a debug APK can be installed.

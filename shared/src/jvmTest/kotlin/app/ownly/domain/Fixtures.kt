@@ -23,3 +23,21 @@ class FakeIds(private val tags: Iterator<String>) : Ids {
     constructor(vararg tag: String) : this(tag.iterator())
     override fun next(): String = tags.next()
 }
+
+/**
+ * A ledger that only notes which changes it was told about, in order.
+ */
+class FakeLedger(private val notes: MutableList<String>) : Ledger {
+    constructor() : this(mutableListOf())
+    override fun admit(thing: Thing) {
+        notes.add("admit ${thing.print(FakeCard()).text("tag")}")
+    }
+    override fun record(thing: Thing) {
+        notes.add("record ${thing.print(FakeCard()).text("tag")}")
+    }
+    override fun erase() {
+        notes.add("erase")
+    }
+    override fun inventory(clock: Clock, ids: Ids): Inventory = Possessions(clock, ids)
+    fun lines(): List<String> = notes.toList()
+}

@@ -1,0 +1,174 @@
+package app.ownly.storage
+
+import app.ownly.domain.Category
+import app.ownly.domain.Donate
+import app.ownly.domain.Everything
+import app.ownly.domain.FakeCard
+import app.ownly.domain.FakeClock
+import app.ownly.domain.FakeIds
+import app.ownly.domain.Keep
+import app.ownly.domain.Label
+import app.ownly.domain.Nowhere
+import app.ownly.domain.Place
+import app.ownly.domain.Possessions
+import app.ownly.domain.Sell
+import app.ownly.domain.Stored
+import app.ownly.domain.Trash
+import java.util.UUID
+import kotlin.io.path.createTempDirectory
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertFailsWith
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.hamcrest.MatcherAssert.assertThat
+import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.empty
+import org.hamcrest.Matchers.equalTo
+
+/**
+ * Checks that an inventory written to a database file comes back the same after the file is reopened.
+ */
+class RoomLedgerTest {
+
+    @Test
+    fun startsEmptyForANewFile() {
+        assertThat(
+            "A new database file held things",
+            RoomLedger(FileVault(createTempDirectory().resolve("ownly.db")).open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("n${Random.nextInt()}"))
+                .count(),
+            equalTo(0),
+        )
+    }
+
+    @Test
+    fun restoresTheNameOfAStoredThing() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val name = "Wøol coat ${UUID.randomUUID()}"
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds("t${Random.nextInt()}")), RoomLedger(vault.open()))
+            .with(Label(name, Category("Clothes"), ""), Nowhere())
+        assertThat(
+            "The stored name did not come back after reopening",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .owned(Everything())
+                .map { it.print(FakeCard()).text("name") },
+            contains(name),
+        )
+    }
+
+    @Test
+    fun restoresThePlaceOfAStoredThing() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds("t${Random.nextInt()}")), RoomLedger(vault.open()))
+            .with(Label("Drill ${Random.nextInt()}", Category("Tools"), ""), Place("Gåráge"))
+        assertThat(
+            "The stored place did not come back after reopening",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .places(),
+            contains("Gåráge"),
+        )
+    }
+
+    @Test
+    fun restoresADonatedThingAsGone() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "ð-${UUID.randomUUID()}"
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), RoomLedger(vault.open()))
+            .with(Label("Hoodie ${Random.nextInt()}", Category("Clothes"), ""), Nowhere())
+            .decided(tag, Donate())
+        assertThat(
+            "A donated thing came back as owned after reopening",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .count(),
+            equalTo(0),
+        )
+    }
+
+    @Test
+    fun keepsAKeptThingOwned() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "ķ-${UUID.randomUUID()}"
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), RoomLedger(vault.open()))
+            .with(Label("Lamp ${Random.nextInt()}", Category("Furniture"), ""), Nowhere())
+            .decided(tag, Keep())
+        assertThat(
+            "A kept thing did not come back as owned after reopening",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .count(),
+            equalTo(1),
+        )
+    }
+
+    @Test
+    fun restoresTheAmountOfASale() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "š-${UUID.randomUUID()}"
+        val amount = Random.nextLong(0, 10_000_000)
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), RoomLedger(vault.open()))
+            .with(Label("Bike ${Random.nextInt()}", Category("Sports"), ""), Nowhere())
+            .decided(tag, Sell(amount))
+        assertThat(
+            "The sale amount did not come back after reopening",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .gone()
+                .map { it.print(FakeCard()).text("amount") },
+            contains(amount.toString()),
+        )
+    }
+
+    @Test
+    fun forgetsAnUndoneDecision() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "ü-${UUID.randomUUID()}"
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), RoomLedger(vault.open()))
+            .with(Label("Jeans ${Random.nextInt()}", Category("Clothes"), ""), Nowhere())
+            .decided(tag, Trash())
+            .undone()
+        assertThat(
+            "An undone decision came back after reopening",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .gone(),
+            empty(),
+        )
+    }
+
+    @Test
+    fun canStillUndoAfterReopening() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "ŕ-${UUID.randomUUID()}"
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), RoomLedger(vault.open()))
+            .with(Label("Mug ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+            .decided(tag, Donate())
+        assertThat(
+            "The last decision could not be undone after reopening",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .undone()
+                .count(),
+            equalTo(1),
+        )
+    }
+
+    @Test
+    fun refusesADecisionForAThingNeverAdded() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        runBlocking {
+            withTimeout(5.seconds) {
+                vault.open().events().insert(
+                    EventRow(0, "ø-${UUID.randomUUID()}", "donated", Random.nextLong(), null, null, null, null, null),
+                )
+            }
+        }
+        assertFailsWith<IllegalStateException>("Ledger rebuilt an inventory around a decision for a missing thing") {
+            RoomLedger(vault.open()).inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+        }
+    }
+}

@@ -1,0 +1,167 @@
+package app.ownly.storage
+
+import androidx.room3.ConstructedBy
+import androidx.room3.Dao
+import androidx.room3.Database
+import androidx.room3.Entity
+import androidx.room3.Insert
+import androidx.room3.PrimaryKey
+import androidx.room3.Query
+import androidx.room3.RoomDatabase
+import androidx.room3.RoomDatabaseConstructor
+import app.ownly.domain.Added
+import app.ownly.domain.Belonging
+import app.ownly.domain.Card
+import app.ownly.domain.Category
+import app.ownly.domain.Clock
+import app.ownly.domain.Donated
+import app.ownly.domain.Event
+import app.ownly.domain.Ids
+import app.ownly.domain.Inventory
+import app.ownly.domain.Kept
+import app.ownly.domain.Label
+import app.ownly.domain.Ledger
+import app.ownly.domain.Nowhere
+import app.ownly.domain.Place
+import app.ownly.domain.Possessions
+import app.ownly.domain.Sold
+import app.ownly.domain.Story
+import app.ownly.domain.Thing
+import app.ownly.domain.Trashed
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+
+/**
+ * A ledger kept as one database row per event, replayed in order to rebuild the inventory.
+ */
+class RoomLedger(private val vault: Vault) : Ledger {
+    override fun admit(thing: Thing) {
+        val sheet = thing.print(Sheet())
+        wait {
+            vault.events().insert(
+                EventRow(
+                    0,
+                    sheet.text("tag"),
+                    "added",
+                    sheet.number("added"),
+                    sheet.text("name"),
+                    sheet.text("category"),
+                    sheet.text("notes"),
+                    sheet.text("place"),
+                    null,
+                ),
+            )
+        }
+    }
+    override fun record(thing: Thing) {
+        val sheet = thing.print(Sheet())
+        val kind = if (sheet.text("status") == "owned") "kept" else sheet.text("status")
+        wait {
+            vault.events().insert(
+                EventRow(
+                    0,
+                    sheet.text("tag"),
+                    kind,
+                    sheet.number(if (kind == "kept") "reviewed" else "gone"),
+                    null,
+                    null,
+                    null,
+                    null,
+                    sheet.optional("amount"),
+                ),
+            )
+        }
+    }
+    override fun erase() {
+        wait { vault.events().dropLast() }
+    }
+    override fun inventory(clock: Clock, ids: Ids): Inventory = wait { vault.events().all() }
+        .fold(Replay()) { replay, row -> replay.with(row) }
+        .inventory(clock, ids)
+    private fun <T> wait(block: suspend () -> T): T = runBlocking { withTimeout(5.seconds) { block() } }
+}
+
+/**
+ * The things and the order of decisions rebuilt so far from the stored rows.
+ */
+private class Replay(private val things: List<Thing>, private val journal: List<String>) {
+    constructor() : this(emptyList(), emptyList())
+    fun with(row: EventRow): Replay = if (row.kind == "added") {
+        Replay(things + row.thing(), journal)
+    } else {
+        check(things.any { it.tagged(row.tag) }) { "Stored decision for ${row.tag} has no thing that was added" }
+        Replay(things.map { if (it.tagged(row.tag)) it.decided(row.event()) else it }, journal + row.tag)
+    }
+    fun inventory(clock: Clock, ids: Ids): Inventory = Possessions(things, journal, clock, ids)
+}
+
+/**
+ * A card that collects what a thing prints, so its values can be written to the database.
+ */
+private class Sheet(private val entries: Map<String, String>) : Card<Sheet> {
+    constructor() : this(emptyMap())
+    override fun with(key: String, value: String): Sheet = Sheet(entries + (key to value))
+    fun text(key: String): String = entries.getOrElse(key) { "" }
+    fun number(key: String): Long = entries.getValue(key).toLong()
+    fun optional(key: String): Long? = entries[key]?.toLong()
+}
+
+/**
+ * One stored event, as Room needs it: a row with nullable columns for the fields only some events have.
+ */
+@Entity(tableName = "events")
+class EventRow(
+    @PrimaryKey(autoGenerate = true) val id: Long,
+    val tag: String,
+    val kind: String,
+    val moment: Long,
+    val name: String?,
+    val category: String?,
+    val notes: String?,
+    val place: String?,
+    val amount: Long?,
+) {
+    fun thing(): Thing = Belonging(
+        tag,
+        Label(name.orEmpty(), Category(category.orEmpty()), notes.orEmpty()),
+        if (place.isNullOrBlank()) Nowhere() else Place(place),
+        Story(Added(moment)),
+    )
+    fun event(): Event = when (kind) {
+        "kept" -> Kept(moment)
+        "donated" -> Donated(moment)
+        "sold" -> Sold(moment, checkNotNull(amount) { "Stored sale of $tag has no amount" })
+        "trashed" -> Trashed(moment)
+        else -> error("Stored event for $tag has an unknown kind $kind")
+    }
+}
+
+/**
+ * The queries Room runs against the events table.
+ */
+@Dao
+interface Events {
+    @Insert
+    suspend fun insert(row: EventRow)
+    @Query("SELECT * FROM events ORDER BY id")
+    suspend fun all(): List<EventRow>
+    @Query("DELETE FROM events WHERE id = (SELECT MAX(id) FROM events WHERE kind != 'added')")
+    suspend fun dropLast()
+}
+
+/**
+ * The Ownly database file, holding the events table.
+ */
+@Database(entities = [EventRow::class], version = 1)
+@ConstructedBy(VaultConstructor::class)
+abstract class Vault : RoomDatabase() {
+    abstract fun events(): Events
+}
+
+/**
+ * The constructor Room generates for each platform.
+ */
+expect object VaultConstructor : RoomDatabaseConstructor<Vault> {
+    override fun initialize(): Vault
+}
