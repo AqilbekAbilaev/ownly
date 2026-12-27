@@ -56,28 +56,34 @@ class Kept(private val moment: Long) : Event {
 }
 
 /**
- * The moment a thing was given away.
+ * The moment a thing left the inventory, and how it left.
  */
-class Donated(private val moment: Long) : Event {
-    override fun <C : Card<C>> print(card: C): C = card.with("reviewed", moment.toString()).with("gone", moment.toString()).with("status", "donated")
+class Farewell(private val moment: Long, private val status: String) : Event {
+    override fun <C : Card<C>> print(card: C): C = card
+        .with("reviewed", moment.toString())
+        .with("gone", moment.toString())
+        .with("status", status)
     override fun final(): Boolean = true
 }
+
+/**
+ * The moment a thing was given away.
+ */
+class Donated(moment: Long) : Event by Farewell(moment, "donated")
 
 /**
  * The moment a thing was sold, with the amount received in UZS.
  */
 class Sold(private val moment: Long, private val amount: Long) : Event {
-    override fun <C : Card<C>> print(card: C): C = card.with("reviewed", moment.toString()).with("gone", moment.toString()).with("status", "sold").with("amount", amount.toString())
+    override fun <C : Card<C>> print(card: C): C =
+        Farewell(moment, "sold").print(card).with("amount", amount.toString())
     override fun final(): Boolean = true
 }
 
 /**
  * The moment a thing was thrown away.
  */
-class Trashed(private val moment: Long) : Event {
-    override fun <C : Card<C>> print(card: C): C = card.with("reviewed", moment.toString()).with("gone", moment.toString()).with("status", "trashed")
-    override fun final(): Boolean = true
-}
+class Trashed(moment: Long) : Event by Farewell(moment, "trashed")
 
 /**
  * The choice to keep a thing.

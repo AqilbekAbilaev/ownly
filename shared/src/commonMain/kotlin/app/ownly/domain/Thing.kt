@@ -6,7 +6,7 @@ package app.ownly.domain
 interface Thing {
     fun <C : Card<C>> print(card: C): C
     fun owned(): Boolean
-    fun tagged(tag: String): Boolean
+    fun tagged(text: String): Boolean
     fun decided(event: Event): Thing
     fun undone(): Thing
     fun under(kind: Kind): Boolean
@@ -18,10 +18,15 @@ interface Thing {
 /**
  * A thing made of its tag, its description, its place and its story.
  */
-class Belonging(private val tag: String, private val label: Description, private val spot: Spot, private val story: History) : Thing {
+class Belonging(
+    private val tag: String,
+    private val label: Description,
+    private val spot: Spot,
+    private val story: History,
+) : Thing {
     override fun <C : Card<C>> print(card: C): C = story.print(spot.print(label.print(card.with("tag", tag))))
     override fun owned(): Boolean = !story.over()
-    override fun tagged(tag: String): Boolean = this.tag == tag
+    override fun tagged(text: String): Boolean = tag == text
     override fun decided(event: Event): Thing {
         check(!story.over()) { "Thing $tag cannot change after it was let go" }
         return Belonging(tag, label, spot, story.with(event))

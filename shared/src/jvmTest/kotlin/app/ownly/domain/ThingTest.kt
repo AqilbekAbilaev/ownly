@@ -7,6 +7,9 @@ import kotlin.test.assertFailsWith
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.equalTo
 
+/**
+ * Checks that a thing knows its state and prints itself correctly.
+ */
 class ThingTest {
 
     @Test
@@ -14,7 +17,12 @@ class ThingTest {
         val name = "Wööl coat ${UUID.randomUUID()}"
         assertThat(
             "Thing did not print its name",
-            Belonging("t${Random.nextInt()}", Label(name, Category("Clothes"), ""), Nowhere(), Story(Added(Random.nextLong())))
+            Belonging(
+                "t${Random.nextInt()}",
+                Label(name, Category("Clothes"), ""),
+                Nowhere(),
+                Story(Added(Random.nextLong())),
+            )
                 .print(FakeCard())
                 .text("name"),
             equalTo(name),
@@ -25,7 +33,12 @@ class ThingTest {
     fun staysOwnedWhenKept() {
         assertThat(
             "Thing was not owned after being kept",
-            Belonging("t${Random.nextInt()}", Label("Hat ${Random.nextInt()}", Category("Clothes"), ""), Nowhere(), Story(Added(Random.nextLong())))
+            Belonging(
+                "t${Random.nextInt()}",
+                Label("Hat ${Random.nextInt()}", Category("Clothes"), ""),
+                Nowhere(),
+                Story(Added(Random.nextLong())),
+            )
                 .decided(Kept(Random.nextLong()))
                 .owned(),
             equalTo(true),
@@ -36,7 +49,12 @@ class ThingTest {
     fun isNotOwnedOnceTrashed() {
         assertThat(
             "Thing was still owned after being trashed",
-            Belonging("t${Random.nextInt()}", Label("Cable ${Random.nextInt()}", Category("Electronics"), ""), Nowhere(), Story(Added(Random.nextLong())))
+            Belonging(
+                "t${Random.nextInt()}",
+                Label("Cable ${Random.nextInt()}", Category("Electronics"), ""),
+                Nowhere(),
+                Story(Added(Random.nextLong())),
+            )
                 .decided(Trashed(Random.nextLong()))
                 .owned(),
             equalTo(false),
@@ -46,7 +64,12 @@ class ThingTest {
     @Test
     fun refusesADecisionOnceLetGo() {
         assertFailsWith<IllegalStateException>("Thing accepted a decision after it was let go") {
-            Belonging("t${Random.nextInt()}", Label("Vase ${Random.nextInt()}", Category("Other"), ""), Nowhere(), Story(Added(Random.nextLong())))
+            Belonging(
+                "t${Random.nextInt()}",
+                Label("Vase ${Random.nextInt()}", Category("Other"), ""),
+                Nowhere(),
+                Story(Added(Random.nextLong())),
+            )
                 .decided(Donated(Random.nextLong()))
                 .decided(Kept(Random.nextLong()))
         }
@@ -57,7 +80,12 @@ class ThingTest {
         val tag = "ţag-${UUID.randomUUID()}"
         assertThat(
             "Thing did not recognise its own tag",
-            Belonging(tag, Label("Key ${Random.nextInt()}", Category("Other"), ""), Nowhere(), Story(Added(Random.nextLong())))
+            Belonging(
+                tag,
+                Label("Key ${Random.nextInt()}", Category("Other"), ""),
+                Nowhere(),
+                Story(Added(Random.nextLong())),
+            )
                 .tagged(tag),
             equalTo(true),
         )
@@ -67,7 +95,12 @@ class ThingTest {
     fun printsWhereItIsKept() {
         assertThat(
             "Thing did not print its place",
-            Belonging("t${Random.nextInt()}", Label("Drill ${Random.nextInt()}", Category("Tools"), ""), Place("  Gärage "), Story(Added(Random.nextLong())))
+            Belonging(
+                "t${Random.nextInt()}",
+                Label("Drill ${Random.nextInt()}", Category("Tools"), ""),
+                Place("  Gärage "),
+                Story(Added(Random.nextLong())),
+            )
                 .print(FakeCard())
                 .text("place"),
             equalTo("Gärage"),
@@ -79,7 +112,12 @@ class ThingTest {
         val amount = Random.nextLong(0, 10_000_000)
         assertThat(
             "Thing did not print the amount it sold for",
-            Belonging("t${Random.nextInt()}", Label("Bike ${Random.nextInt()}", Category("Sports"), ""), Nowhere(), Story(Added(Random.nextLong())))
+            Belonging(
+                "t${Random.nextInt()}",
+                Label("Bike ${Random.nextInt()}", Category("Sports"), ""),
+                Nowhere(),
+                Story(Added(Random.nextLong())),
+            )
                 .decided(Sold(Random.nextLong(), amount))
                 .print(FakeCard())
                 .text("amount"),
@@ -91,7 +129,12 @@ class ThingTest {
     fun becomesOwnedAgainWhenUndone() {
         assertThat(
             "Thing was not owned again after its decision was undone",
-            Belonging("t${Random.nextInt()}", Label("Sofa ${Random.nextInt()}", Category("Furniture"), ""), Nowhere(), Story(Added(Random.nextLong())))
+            Belonging(
+                "t${Random.nextInt()}",
+                Label("Sofa ${Random.nextInt()}", Category("Furniture"), ""),
+                Nowhere(),
+                Story(Added(Random.nextLong())),
+            )
                 .decided(Sold(Random.nextLong(), Random.nextLong(0, 100)))
                 .undone()
                 .owned(),

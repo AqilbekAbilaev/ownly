@@ -7,6 +7,9 @@ import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
 
+/**
+ * Checks that places match, search and rank correctly.
+ */
 class SpotTest {
 
     @Test

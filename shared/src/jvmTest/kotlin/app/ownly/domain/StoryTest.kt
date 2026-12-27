@@ -6,6 +6,9 @@ import kotlin.test.assertFailsWith
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.equalTo
 
+/**
+ * Checks that a story records, undoes and prints the events of a thing.
+ */
 class StoryTest {
 
     @Test
@@ -56,7 +59,11 @@ class StoryTest {
     fun printsTheStatusOfItsLastEvent() {
         assertThat(
             "Story did not print the donated status",
-            Story(Added(Random.nextLong())).with(Kept(Random.nextLong())).with(Donated(Random.nextLong())).print(FakeCard()).text("status"),
+            Story(Added(Random.nextLong()))
+                .with(Kept(Random.nextLong()))
+                .with(Donated(Random.nextLong()))
+                .print(FakeCard())
+                .text("status"),
             equalTo("donated"),
         )
     }

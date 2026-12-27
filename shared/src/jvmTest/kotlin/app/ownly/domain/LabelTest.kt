@@ -6,6 +6,9 @@ import kotlin.test.Test
 import org.hamcrest.MatcherAssert.assertThat
 import org.hamcrest.Matchers.equalTo
 
+/**
+ * Checks that a label trims, searches and categorises correctly.
+ */
 class LabelTest {
 
     @Test

@@ -9,6 +9,9 @@ import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.empty
 import org.hamcrest.Matchers.equalTo
 
+/**
+ * Checks that an inventory adds, decides, undoes, counts and finds things correctly.
+ */
 class InventoryTest {
 
     @Test
@@ -142,7 +145,10 @@ class InventoryTest {
     fun countsOwnedThingsInACategory() {
         assertThat(
             "Inventory miscounted the things in a category",
-            Possessions(FakeClock(Random.nextLong()), FakeIds("a${Random.nextInt()}", "b${Random.nextInt()}", "c${Random.nextInt()}"))
+            Possessions(
+                FakeClock(Random.nextLong()),
+                FakeIds("a${Random.nextInt()}", "b${Random.nextInt()}", "c${Random.nextInt()}"),
+            )
                 .with(Label("Shirt ${Random.nextInt()}", Category("Çlothes"), ""), Nowhere())
                 .with(Label("Phone ${Random.nextInt()}", Category("Electronics"), ""), Nowhere())
                 .with(Label("Scarf ${Random.nextInt()}", Category("Çlothes"), ""), Nowhere())
@@ -155,7 +161,10 @@ class InventoryTest {
     fun suggestsTheMostUsedPlacesFirst() {
         assertThat(
             "Inventory did not suggest the most used place first",
-            Possessions(FakeClock(Random.nextLong()), FakeIds("a${Random.nextInt()}", "b${Random.nextInt()}", "c${Random.nextInt()}"))
+            Possessions(
+                FakeClock(Random.nextLong()),
+                FakeIds("a${Random.nextInt()}", "b${Random.nextInt()}", "c${Random.nextInt()}"),
+            )
                 .with(Label("Book ${Random.nextInt()}", Category("Books"), ""), Place("Ǻttic"))
                 .with(Label("Book ${Random.nextInt()}", Category("Books"), ""), Place("Shelf"))
                 .with(Label("Book ${Random.nextInt()}", Category("Books"), ""), Place("Shelf"))
