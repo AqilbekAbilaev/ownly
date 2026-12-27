@@ -9,6 +9,8 @@ interface History {
     fun undone(): History
     fun over(): Boolean
     fun reviewed(): Long
+    fun held(moment: Long): Boolean
+    fun began(): Long
 }
 
 /**
@@ -18,6 +20,8 @@ interface Event {
     fun <C : Card<C>> print(card: C): C
     fun final(): Boolean
     fun reviewed(before: Long): Long
+    fun held(moment: Long, before: Boolean): Boolean
+    fun began(before: Long): Long
 }
 
 /**
@@ -40,6 +44,8 @@ class Story(private val events: List<Event>) : History {
     }
     override fun over(): Boolean = events.last().final()
     override fun reviewed(): Long = events.fold(Long.MIN_VALUE) { moment, event -> event.reviewed(moment) }
+    override fun held(moment: Long): Boolean = events.fold(false) { owned, event -> event.held(moment, owned) }
+    override fun began(): Long = events.fold(Long.MIN_VALUE) { moment, event -> event.began(moment) }
 }
 
 /**
@@ -49,6 +55,8 @@ class Added(private val moment: Long) : Event {
     override fun <C : Card<C>> print(card: C): C = card.with("added", moment.toString()).with("status", "owned")
     override fun final(): Boolean = false
     override fun reviewed(before: Long): Long = before
+    override fun held(moment: Long, before: Boolean): Boolean = this.moment <= moment
+    override fun began(before: Long): Long = moment
 }
 
 /**
@@ -58,6 +66,8 @@ class Kept(private val moment: Long) : Event {
     override fun <C : Card<C>> print(card: C): C = card.with("reviewed", moment.toString())
     override fun final(): Boolean = false
     override fun reviewed(before: Long): Long = moment
+    override fun held(moment: Long, before: Boolean): Boolean = before
+    override fun began(before: Long): Long = before
 }
 
 /**
@@ -70,6 +80,8 @@ class Farewell(private val moment: Long, private val status: String) : Event {
         .with("status", status)
     override fun final(): Boolean = true
     override fun reviewed(before: Long): Long = moment
+    override fun held(moment: Long, before: Boolean): Boolean = before && this.moment > moment
+    override fun began(before: Long): Long = before
 }
 
 /**
@@ -84,6 +96,8 @@ class Sold(private val moment: Long, private val price: Price) : Event {
     override fun <C : Card<C>> print(card: C): C = price.print(Farewell(moment, "sold").print(card))
     override fun final(): Boolean = true
     override fun reviewed(before: Long): Long = moment
+    override fun held(moment: Long, before: Boolean): Boolean = Farewell(this.moment, "sold").held(moment, before)
+    override fun began(before: Long): Long = before
 }
 
 /**

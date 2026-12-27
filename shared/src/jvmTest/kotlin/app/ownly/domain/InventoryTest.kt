@@ -360,4 +360,69 @@ class InventoryTest {
             equalTo(1),
         )
     }
+
+    @Test
+    fun countsWhatWasOwnedAtEachMoment() {
+        val moment = Random.nextLong(0, 1_000_000)
+        assertThat(
+            "Inventory miscounted what was owned over time",
+            Possessions(
+                listOf(
+                    Belonging(
+                        "a${Random.nextInt()}",
+                        Label("A", Category("Other"), ""),
+                        Nowhere(),
+                        Story(Added(moment)).with(Trashed(moment + 20)),
+                    ),
+                    Belonging(
+                        "b${Random.nextInt()}",
+                        Label("B", Category("Other"), ""),
+                        Nowhere(),
+                        Story(Added(moment + 10)),
+                    ),
+                ),
+                emptyList(),
+                FakeClock(Random.nextLong()),
+                FakeIds("x${Random.nextInt()}"),
+            )
+                .counts(listOf(moment - 1, moment, moment + 10, moment + 20)),
+            contains(0, 1, 2, 1),
+        )
+    }
+
+    @Test
+    fun knowsWhenTheFirstThingWasAdded() {
+        val moment = Random.nextLong(0, 1_000_000)
+        assertThat(
+            "Inventory did not know when the first thing was added",
+            Possessions(
+                listOf(
+                    Belonging(
+                        "late${Random.nextInt()}",
+                        Label("Late", Category("Other"), ""),
+                        Nowhere(),
+                        Story(Added(moment + 50)),
+                    ),
+                    Belonging(
+                        "early${Random.nextInt()}",
+                        Label("Early", Category("Other"), ""),
+                        Nowhere(),
+                        Story(Added(moment)),
+                    ),
+                ),
+                emptyList(),
+                FakeClock(Random.nextLong()),
+                FakeIds("x${Random.nextInt()}"),
+            )
+                .began(),
+            equalTo(moment),
+        )
+    }
+
+    @Test
+    fun hasNoBeginningWhenEmpty() {
+        assertFailsWith<NoSuchElementException>("Inventory claimed a beginning while empty") {
+            Possessions(FakeClock(Random.nextLong()), FakeIds("e${Random.nextInt()}")).began()
+        }
+    }
 }

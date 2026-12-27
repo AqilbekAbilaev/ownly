@@ -57,4 +57,6 @@ class Unloaded : Inventory {
     override fun places(): List<String> = emptyList()
     override fun thing(tag: String): Thing = throw NoSuchElementException("Inventory is still loading")
     override fun latest(): Thing = throw NoSuchElementException("Inventory is still loading")
+    override fun counts(moments: List<Long>): List<Int> = moments.map { 0 }
+    override fun began(): Long = throw NoSuchElementException("Inventory is still loading")
 }

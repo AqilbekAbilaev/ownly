@@ -43,4 +43,6 @@ class Stored(private val origin: Inventory, private val ledger: Ledger) : Invent
     override fun places(): List<String> = origin.places()
     override fun thing(tag: String): Thing = origin.thing(tag)
     override fun latest(): Thing = origin.latest()
+    override fun counts(moments: List<Long>): List<Int> = origin.counts(moments)
+    override fun began(): Long = origin.began()
 }
