@@ -10,6 +10,7 @@ import androidx.room3.Query
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
 import app.ownly.domain.Added
+import app.ownly.domain.Amount
 import app.ownly.domain.Belonging
 import app.ownly.domain.Card
 import app.ownly.domain.Category
@@ -21,10 +22,12 @@ import app.ownly.domain.Inventory
 import app.ownly.domain.Kept
 import app.ownly.domain.Label
 import app.ownly.domain.Ledger
+import app.ownly.domain.NoPrice
 import app.ownly.domain.Nowhere
 import app.ownly.domain.Place
 import app.ownly.domain.Possessions
 import app.ownly.domain.Sold
+import app.ownly.domain.Spot
 import app.ownly.domain.Story
 import app.ownly.domain.Thing
 import app.ownly.domain.Trashed
@@ -73,6 +76,24 @@ class RoomLedger(private val vault: Vault) : Ledger {
             )
         }
     }
+    override fun revise(thing: Thing) {
+        val sheet = thing.print(Sheet())
+        wait {
+            vault.events().insert(
+                EventRow(
+                    0,
+                    sheet.text("tag"),
+                    "edited",
+                    0,
+                    sheet.text("name"),
+                    sheet.text("category"),
+                    sheet.text("notes"),
+                    sheet.text("place"),
+                    null,
+                ),
+            )
+        }
+    }
     override fun erase() {
         wait { vault.events().dropLast() }
     }
@@ -89,6 +110,9 @@ private class Replay(private val things: List<Thing>, private val journal: List<
     constructor() : this(emptyList(), emptyList())
     fun with(row: EventRow): Replay = if (row.kind == "added") {
         Replay(things + row.thing(), journal)
+    } else if (row.kind == "edited") {
+        check(things.any { it.tagged(row.tag) }) { "Stored edit for ${row.tag} has no thing that was added" }
+        Replay(things.map { if (it.tagged(row.tag)) row.revision(it) else it }, journal)
     } else {
         check(things.any { it.tagged(row.tag) }) { "Stored decision for ${row.tag} has no thing that was added" }
         Replay(things.map { if (it.tagged(row.tag)) it.decided(row.event()) else it }, journal + row.tag)
@@ -122,16 +146,14 @@ class EventRow(
     val place: String?,
     val amount: Long?,
 ) {
-    fun thing(): Thing = Belonging(
-        tag,
-        Label(name.orEmpty(), Category(category.orEmpty()), notes.orEmpty()),
-        if (place.isNullOrBlank()) Nowhere() else Place(place),
-        Story(Added(moment)),
-    )
+    fun thing(): Thing = Belonging(tag, label(), spot(), Story(Added(moment)))
+    fun revision(thing: Thing): Thing = thing.revised(label(), spot())
+    private fun label(): Label = Label(name.orEmpty(), Category(category.orEmpty()), notes.orEmpty())
+    private fun spot(): Spot = if (place.isNullOrBlank()) Nowhere() else Place(place)
     fun event(): Event = when (kind) {
         "kept" -> Kept(moment)
         "donated" -> Donated(moment)
-        "sold" -> Sold(moment, checkNotNull(amount) { "Stored sale of $tag has no amount" })
+        "sold" -> Sold(moment, amount?.let { Amount(it) } ?: NoPrice())
         "trashed" -> Trashed(moment)
         else -> error("Stored event for $tag has an unknown kind $kind")
     }

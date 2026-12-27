@@ -72,12 +72,38 @@ class Farewell(private val moment: Long, private val status: String) : Event {
 class Donated(moment: Long) : Event by Farewell(moment, "donated")
 
 /**
- * The moment a thing was sold, with the amount received in UZS.
+ * The moment a thing was sold, with what it sold for.
  */
-class Sold(private val moment: Long, private val amount: Long) : Event {
-    override fun <C : Card<C>> print(card: C): C =
-        Farewell(moment, "sold").print(card).with("amount", amount.toString())
+class Sold(private val moment: Long, private val price: Price) : Event {
+    override fun <C : Card<C>> print(card: C): C = price.print(Farewell(moment, "sold").print(card))
     override fun final(): Boolean = true
+}
+
+/**
+ * What a sale brought in, which the owner may leave unwritten.
+ */
+interface Price {
+    fun <C : Card<C>> print(card: C): C
+    fun checked(): Price
+}
+
+/**
+ * An amount received in UZS.
+ */
+class Amount(private val value: Long) : Price {
+    override fun <C : Card<C>> print(card: C): C = card.with("amount", value.toString())
+    override fun checked(): Price {
+        require(value >= 0) { "Sale cannot have a negative amount of $value" }
+        return this
+    }
+}
+
+/**
+ * The absence of a price, for sales whose amount was not written down.
+ */
+class NoPrice : Price {
+    override fun <C : Card<C>> print(card: C): C = card
+    override fun checked(): Price = this
 }
 
 /**
@@ -100,13 +126,10 @@ class Donate : Verdict {
 }
 
 /**
- * The choice to sell a thing for a known amount in UZS.
+ * The choice to sell a thing, with or without a known price.
  */
-class Sell(private val amount: Long) : Verdict {
-    override fun event(moment: Long): Event {
-        require(amount >= 0) { "Sale cannot have a negative amount of $amount" }
-        return Sold(moment, amount)
-    }
+class Sell(private val price: Price) : Verdict {
+    override fun event(moment: Long): Event = Sold(moment, price.checked())
 }
 
 /**

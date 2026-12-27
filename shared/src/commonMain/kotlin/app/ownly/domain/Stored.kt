@@ -6,6 +6,7 @@ package app.ownly.domain
 interface Ledger {
     fun admit(thing: Thing)
     fun record(thing: Thing)
+    fun revise(thing: Thing)
     fun erase()
     fun inventory(clock: Clock, ids: Ids): Inventory
 }
@@ -22,6 +23,11 @@ class Stored(private val origin: Inventory, private val ledger: Ledger) : Invent
     override fun decided(tag: String, verdict: Verdict): Inventory {
         val next = origin.decided(tag, verdict)
         ledger.record(next.thing(tag))
+        return Stored(next, ledger)
+    }
+    override fun revised(tag: String, description: Description, spot: Spot): Inventory {
+        val next = origin.revised(tag, description, spot)
+        ledger.revise(next.thing(tag))
         return Stored(next, ledger)
     }
     override fun undone(): Inventory {
