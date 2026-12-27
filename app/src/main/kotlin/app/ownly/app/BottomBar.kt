@@ -30,14 +30,17 @@ val GridIcon = line("M5.5 4h4A1.5 1.5 0 0 1 11 5.5v4A1.5 1.5 0 0 1 9.5 11h-4A1.5
 val ReviewIcon = line("M8 3h8a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3z M9 12l2 2 4-4")
 val ProgressIcon = line("M4 6l6 6 4-3 6 8")
 val SlidersIcon = line("M4 7h9 M17 7h3 M15 5v4 M4 17h3 M11 17h9 M9 15v4")
-val PlusIcon = line("M12 5v14 M5 12h14")
-val BackIcon = line("M15 5l-7 7 7 7")
+val PlusIcon = line("M12 5v14 M5 12h14", 2.2f)
+val BackIcon = line("M15 5l-7 7 7 7", 2.2f)
+val DownIcon = line("M6 9l6 6 6-6")
+val SearchIcon = line("M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0z M20 20l-4-4")
+val CameraIcon = line("M3 8h4l2-3h6l2 3h4v12H3z M8 13a4 4 0 1 0 8 0a4 4 0 1 0-8 0z", 1.6f)
 
-fun line(path: String): ImageVector = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
+fun line(path: String, stroke: Float = 2f): ImageVector = ImageVector.Builder(defaultWidth = 24.dp, defaultHeight = 24.dp, viewportWidth = 24f, viewportHeight = 24f)
     .addPath(
         PathParser().parsePathString(path).toNodes(),
         stroke = SolidColor(Color.Black),
-        strokeLineWidth = 2f,
+        strokeLineWidth = stroke,
         strokeLineCap = StrokeCap.Round,
         strokeLineJoin = StrokeJoin.Round,
     )
@@ -46,7 +49,7 @@ fun line(path: String): ImageVector = ImageVector.Builder(defaultWidth = 24.dp, 
 @Composable
 fun BottomBar(route: String, onPick: (String) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Color.White)) {
-        HorizontalDivider(color = Color(0xFFECECE8))
+        HorizontalDivider(color = Rule)
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
             listOf(Triple("things", "Things", GridIcon), Triple("review", "Review", ReviewIcon), Triple("progress", "Progress", ProgressIcon))
                 .forEach { (key, label, icon) ->

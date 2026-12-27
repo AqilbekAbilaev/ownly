@@ -1,6 +1,11 @@
 package app.ownly.app
 
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.material3.Switch
 import android.widget.Toast
@@ -9,6 +14,7 @@ import androidx.biometric.BiometricPrompt
 import androidx.biometric.BiometricManager
 import androidx.fragment.app.FragmentActivity
 import java.time.LocalDate
+import java.time.ZoneId
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedButton
@@ -36,7 +42,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +56,7 @@ import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import app.ownly.domain.Category
 import app.ownly.domain.Catalog
 import app.ownly.domain.Clock
+import app.ownly.domain.Everything
 import app.ownly.domain.Ids
 import app.ownly.domain.Stored
 import app.ownly.storage.RoomLedger
@@ -66,7 +72,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(android.graphics.Color.WHITE, android.graphics.Color.BLACK),
+            statusBarStyle = SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(android.graphics.Color.WHITE, android.graphics.Color.BLACK),
         )
         val ledger by lazy {
@@ -149,7 +155,7 @@ private const val KEYS = BiometricManager.Authenticators.BIOMETRIC_WEAK or Biome
 fun LockScreen(onUnlock: () -> Unit) {
     LaunchedEffect(Unit) { onUnlock() }
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("Ownly is locked", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Heading("Ownly is locked", 24.sp)
         TextButton(onClick = onUnlock, modifier = Modifier.padding(top = 12.dp)) { Text("Unlock", color = Ink) }
     }
 }
@@ -162,19 +168,25 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
     var tag by remember { mutableStateOf("") }
     var catalog by remember { mutableStateOf(settings.catalog()) }
     var trouble by remember { mutableStateOf("") }
+    val today = remember(inventory) {
+        val midnight = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        inventory.owned(Everything()).count { it.began() >= midnight }
+    }
     fun shelve(change: () -> Catalog) {
         runCatching(change).onSuccess { catalog = it; settings.save(it); trouble = "" }.onFailure { trouble = it.message.orEmpty() }
     }
-    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+    val sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom + if (route == "detail") WindowInsetsSides.Bottom else WindowInsetsSides.Top
+    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(sides))) {
         when (route) {
             "add" -> {
                 BackHandler { route = "things" }
-                AddScreen("New item", Face(), album, catalog.names(), true, inventory.places(), { label, spot -> session.add(label, spot) }, { route = "things" })
+                AddScreen("New item", Face(), album, catalog.names(), true, inventory.places(), today, { label, spot -> session.add(label, spot) }, { route = "things" })
             }
             "detail" -> {
                 BackHandler { route = "things" }
                 DetailScreen(
                     inventory.thing(tag).print(Face()),
+                    inventory.thing(tag).chapters(Face()),
                     album,
                     onBack = { route = "things" },
                     onEdit = { route = "edit" },
@@ -190,6 +202,7 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
                     catalog.names(),
                     false,
                     inventory.places(),
+                    today,
                     { label, spot -> session.revise(tag, label, spot) },
                     { route = "detail" },
                 )

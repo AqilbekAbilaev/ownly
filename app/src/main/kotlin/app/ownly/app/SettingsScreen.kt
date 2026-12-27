@@ -42,7 +42,7 @@ fun SettingsScreen(
     var renaming by remember { mutableStateOf("") }
     var removing by remember { mutableStateOf("") }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp)) {
-        Text("Settings", fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Heading("Settings", 28.sp)
         extra()
         Text("Categories", color = Muted, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 20.dp, bottom = 4.dp))
         catalog.names().forEach { name ->

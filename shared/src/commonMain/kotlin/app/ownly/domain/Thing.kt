@@ -5,6 +5,7 @@ package app.ownly.domain
  */
 interface Thing {
     fun <C : Card<C>> print(card: C): C
+    fun <C : Card<C>> chapters(card: C): List<C>
     fun owned(): Boolean
     fun reviewed(): Long
     fun held(moment: Long): Boolean
@@ -30,6 +31,7 @@ class Belonging(
     private val story: History,
 ) : Thing {
     override fun <C : Card<C>> print(card: C): C = story.print(spot.print(label.print(card.with("tag", tag))))
+    override fun <C : Card<C>> chapters(card: C): List<C> = story.chapters(card)
     override fun owned(): Boolean = !story.over()
     override fun reviewed(): Long = story.reviewed()
     override fun held(moment: Long): Boolean = story.held(moment)
