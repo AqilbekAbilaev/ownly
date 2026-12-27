@@ -1,5 +1,7 @@
 package app.ownly.app
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -71,6 +73,11 @@ fun ReviewScreen(
         if (queue.isEmpty()) start(set)
     }
     val current = queue.drop(done.size).firstOrNull()
+    val share by animateFloatAsState(
+        if (queue.isEmpty()) 0f else minOf(done.size + 1, queue.size).toFloat() / queue.size,
+        brisk(),
+        label = "share",
+    )
     fun decide(verdict: Verdict) {
         current?.let {
             done = done + (verdict.event(0).print(Face()).text("status").ifEmpty { "kept" } to inventory.thing(it).print(Face()).text("name"))
@@ -86,48 +93,57 @@ fun ReviewScreen(
         }
         Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Rule)) {
             if (queue.isNotEmpty()) {
-                Box(Modifier.fillMaxWidth(minOf(done.size + 1, queue.size).toFloat() / queue.size).height(6.dp).background(Ink))
+                Box(Modifier.fillMaxWidth(share).height(6.dp).background(Ink))
             }
         }
-        if (current == null) {
-            Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-                Heading(if (inventory.count() == 0) "Add some things first" else "All reviewed", 22.sp)
-                Text("Tap the title to pick another set, or come back later.", color = Muted, modifier = Modifier.padding(top = 6.dp))
-            }
-        } else {
-            val face = inventory.thing(current).print(Face())
-            Column(
-                Modifier.weight(1f).fillMaxWidth().padding(top = 18.dp, bottom = 14.dp).clip(RoundedCornerShape(24.dp)).background(Tile),
-            ) {
-                Picture(
-                    face.text("photo").takeIf { it.isNotEmpty() }?.let { album.file(it) },
-                    face.text("name"),
-                    face.text("category"),
-                    110.dp,
-                    1f,
-                    Modifier.weight(1f).fillMaxWidth(),
-                )
-                Column(Modifier.padding(start = 20.dp, top = if (face.text("photo").isEmpty()) 0.dp else 16.dp, end = 20.dp, bottom = 20.dp)) {
-                    Heading(face.text("name"), 24.sp)
-                    Text(
-                        listOf(
-                            face.text("place"),
-                            "added ${brief(face.text("added"))}",
-                            face.text("reviewed").let { if (it.isEmpty()) "first review" else "reviewed ${brief(it)}" },
-                        ).filter { it.isNotEmpty() }.joinToString(" · "),
-                        color = Muted,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(top = 2.dp),
+        AnimatedContent(
+            done.size to current,
+            Modifier.weight(1f),
+            transitionSpec = { if (targetState.first == initialState.first) swap() else deal(targetState.first > initialState.first) },
+            label = "card",
+        ) { (_, tag) ->
+            if (tag == null) {
+                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Heading(if (inventory.count() == 0) "Add some things first" else "All reviewed", 22.sp)
+                    Text("Tap the title to pick another set, or come back later.", color = Muted, modifier = Modifier.padding(top = 6.dp))
+                }
+            } else {
+                val face = remember(tag) { inventory.thing(tag).print(Face()) }
+                Column(
+                    Modifier.fillMaxSize().padding(top = 18.dp, bottom = 14.dp).clip(RoundedCornerShape(24.dp)).background(Tile),
+                ) {
+                    Picture(
+                        face.text("photo").takeIf { it.isNotEmpty() }?.let { album.file(it) },
+                        face.text("name"),
+                        face.text("category"),
+                        110.dp,
+                        1f,
+                        Modifier.weight(1f).fillMaxWidth(),
                     )
-                    Text(
-                        "Do I use it? Would I buy it again today? Would I miss it?",
-                        color = Soft,
-                        fontSize = 14.sp,
-                        lineHeight = 1.5.em,
-                        modifier = Modifier.padding(top = 12.dp),
-                    )
+                    Column(Modifier.padding(start = 20.dp, top = if (face.text("photo").isEmpty()) 0.dp else 16.dp, end = 20.dp, bottom = 20.dp)) {
+                        Heading(face.text("name"), 24.sp)
+                        Text(
+                            listOf(
+                                face.text("place"),
+                                "added ${brief(face.text("added"))}",
+                                face.text("reviewed").let { if (it.isEmpty()) "first review" else "reviewed ${brief(it)}" },
+                            ).filter { it.isNotEmpty() }.joinToString(" · "),
+                            color = Muted,
+                            fontSize = 14.sp,
+                            modifier = Modifier.padding(top = 2.dp),
+                        )
+                        Text(
+                            "Do I use it? Would I buy it again today? Would I miss it?",
+                            color = Soft,
+                            fontSize = 14.sp,
+                            lineHeight = 1.5.em,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
+                    }
                 }
             }
+        }
+        if (current != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SolidButton("Keep", Modifier.weight(1f).height(56.dp)) { decide(Keep()) }
                 LineButton("Donate", Modifier.weight(1f).height(56.dp)) { decide(Donate()) }
@@ -138,9 +154,11 @@ fun ReviewScreen(
             }
         }
         Box(Modifier.fillMaxWidth().padding(top = 14.dp).height(44.dp), contentAlignment = Alignment.Center) {
-            done.lastOrNull()?.let { (word, name) ->
-                TextButton(onClick = { onUndo(); done = done.dropLast(1) }) {
-                    Text("Undo last: $word “$name”", color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            AnimatedContent(done.lastOrNull(), transitionSpec = { swap() }, label = "undo") { last ->
+                if (last != null) {
+                    TextButton(onClick = { if (last == done.lastOrNull()) { onUndo(); done = done.dropLast(1) } }) {
+                        Text("Undo last: ${last.first} “${last.second}”", color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
         }

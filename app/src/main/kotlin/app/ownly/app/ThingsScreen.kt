@@ -1,5 +1,6 @@
 package app.ownly.app
 
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -102,17 +103,19 @@ fun ThingsScreen(
                 contentPadding = PaddingValues(top = 6.dp, bottom = 92.dp),
             ) {
                 items(things.map { it.print(Face()) }, key = { it.text("tag") }) { face ->
-                    ThingTile(face, album) { onOpen(face.text("tag")) }
+                    ThingTile(face, album, Modifier.animateItem()) { onOpen(face.text("tag")) }
                 }
             }
         }
+        val source = remember { MutableInteractionSource() }
         FloatingActionButton(
             onClick = onAdd,
+            interactionSource = source,
             shape = CircleShape,
             containerColor = Ink,
             contentColor = Color.White,
             elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 16.dp).size(60.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = 16.dp).sinking(source).size(60.dp),
         ) {
             Icon(PlusIcon, "Add item", modifier = Modifier.size(26.dp))
         }
@@ -145,9 +148,10 @@ private fun Header(inventory: Inventory, onSettings: () -> Unit) {
 
 @Composable
 fun Count(count: Int, size: TextUnit, note: String, color: Color) {
+    val rolling by animateIntAsState(count, calm(), label = "count")
     Text(
         buildAnnotatedString {
-            append("$count ")
+            append("$rolling ")
             withStyle(SpanStyle(fontSize = 22.sp, fontWeight = FontWeight.Medium, color = color, letterSpacing = 0.sp)) { append(note) }
         },
         fontFamily = Grotesk,
@@ -160,8 +164,9 @@ fun Count(count: Int, size: TextUnit, note: String, color: Color) {
 }
 
 @Composable
-fun ThingTile(face: Face, album: Album, onClick: () -> Unit) {
-    Column(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick)) {
+fun ThingTile(face: Face, album: Album, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    Column(modifier.sinking(source).clickable(interactionSource = source, indication = null, onClick = onClick)) {
         Picture(
             face.text("photo").takeIf { it.isNotEmpty() }?.let { album.file(it) },
             face.text("name"),

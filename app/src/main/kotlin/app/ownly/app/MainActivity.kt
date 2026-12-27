@@ -1,5 +1,7 @@
 package app.ownly.app
 
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -160,11 +162,14 @@ fun LockScreen(onUnlock: () -> Unit) {
     }
 }
 
+private val Tabs = listOf("things", "review", "progress")
+
 @Composable
 fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, locking: Boolean, onLock: (Boolean) -> Unit) {
     val inventory by session.inventory().collectAsStateWithLifecycle()
     val problem by session.problem().collectAsStateWithLifecycle()
     var route by remember { mutableStateOf("things") }
+    var tab by remember { mutableStateOf("things") }
     var tag by remember { mutableStateOf("") }
     var catalog by remember { mutableStateOf(settings.catalog()) }
     var trouble by remember { mutableStateOf("") }
@@ -175,88 +180,100 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
     fun shelve(change: () -> Catalog) {
         runCatching(change).onSuccess { catalog = it; settings.save(it); trouble = "" }.onFailure { trouble = it.message.orEmpty() }
     }
-    val sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom + if (route == "detail") WindowInsetsSides.Bottom else WindowInsetsSides.Top
-    Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(sides))) {
-        when (route) {
-            "add" -> {
-                BackHandler { route = "things" }
-                AddScreen("New item", Face(), album, catalog.names(), true, inventory.places(), today, { label, spot -> session.add(label, spot) }, { route = "things" })
-            }
-            "detail" -> {
-                BackHandler { route = "things" }
-                DetailScreen(
-                    inventory.thing(tag).print(Face()),
-                    inventory.thing(tag).chapters(Face()),
-                    album,
-                    onBack = { route = "things" },
-                    onEdit = { route = "edit" },
-                    onLetGo = { verdict -> session.decide(tag, verdict); route = "things" },
-                )
-            }
-            "edit" -> {
-                BackHandler { route = "detail" }
-                AddScreen(
-                    "Edit item",
-                    inventory.thing(tag).print(Face()),
-                    album,
-                    catalog.names(),
-                    false,
-                    inventory.places(),
-                    today,
-                    { label, spot -> session.revise(tag, label, spot) },
-                    { route = "detail" },
-                )
-            }
-            "settings" -> {
-                BackHandler { route = "things" }
-                Column(Modifier.fillMaxSize()) {
-                    IconButton(onClick = { route = "things" }, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) {
-                        Icon(BackIcon, "Back", tint = Ink)
+    fun open(next: String) {
+        if (next in Tabs) tab = next
+        route = next
+    }
+    Box(Modifier.fillMaxSize()) {
+        AnimatedContent(
+            if (route in Tabs) "tabs" else route,
+            transitionSpec = { travel(initialState, targetState) },
+            label = "screen",
+        ) { shown ->
+            val sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom + if (shown == "detail") WindowInsetsSides.Bottom else WindowInsetsSides.Top
+            Box(Modifier.fillMaxSize().background(Color.White).windowInsetsPadding(WindowInsets.safeDrawing.only(sides))) {
+                when (shown) {
+                    "add" -> {
+                        BackHandler { open("things") }
+                        AddScreen("New item", Face(), album, catalog.names(), true, inventory.places(), today, { label, spot -> if (route == "add") session.add(label, spot) }, { open("things") })
                     }
-                    SettingsScreen(
-                        catalog,
-                        onAdd = { name -> shelve { catalog.with(name) } },
-                        onRename = { from, to ->
-                            shelve { catalog.renamed(from, to).also { session.recategorise(Category(from), Category(to.trim())) } }
-                        },
-                        onRemove = { name ->
-                            shelve { catalog.without(name).also { session.recategorise(Category(name), Category("Other")) } }
-                        },
-                        extra = {
-                            Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text("Lock with fingerprint or PIN", color = Ink, modifier = Modifier.weight(1f))
-                                Switch(checked = locking, onCheckedChange = onLock)
-                            }
-                            BackupSection(keeper)
-                        },
-                    )
-                }
-            }
-            else -> Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f)) {
-                    if (route == "review") {
-                        ReviewScreen(inventory, album, catalog.names(), { thing, verdict -> session.decide(thing, verdict) }, { session.undo() })
-                    } else if (route == "progress") {
-                        ProgressScreen(inventory, onOpen = { tag = it; route = "detail" })
-                    } else {
-                        ThingsScreen(
-                            inventory,
+                    "detail" -> {
+                        BackHandler { open("things") }
+                        DetailScreen(
+                            inventory.thing(tag).print(Face()),
+                            inventory.thing(tag).chapters(Face()),
                             album,
-                            catalog.names(),
-                            onAdd = { route = "add" },
-                            onSettings = { route = "settings" },
-                            onOpen = { tag = it; route = "detail" },
+                            onBack = { open("things") },
+                            onEdit = { open("edit") },
+                            onLetGo = { verdict -> if (route == "detail") session.decide(tag, verdict); open("things") },
                         )
                     }
+                    "edit" -> {
+                        BackHandler { open("detail") }
+                        AddScreen(
+                            "Edit item",
+                            inventory.thing(tag).print(Face()),
+                            album,
+                            catalog.names(),
+                            false,
+                            inventory.places(),
+                            today,
+                            { label, spot -> session.revise(tag, label, spot) },
+                            { open("detail") },
+                        )
+                    }
+                    "settings" -> {
+                        BackHandler { open("things") }
+                        Column(Modifier.fillMaxSize()) {
+                            IconButton(onClick = { open("things") }, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) {
+                                Icon(BackIcon, "Back", tint = Ink)
+                            }
+                            SettingsScreen(
+                                catalog,
+                                onAdd = { name -> shelve { catalog.with(name) } },
+                                onRename = { from, to ->
+                                    shelve { catalog.renamed(from, to).also { session.recategorise(Category(from), Category(to.trim())) } }
+                                },
+                                onRemove = { name ->
+                                    shelve { catalog.without(name).also { session.recategorise(Category(name), Category("Other")) } }
+                                },
+                                extra = {
+                                    Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Lock with fingerprint or PIN", color = Ink, modifier = Modifier.weight(1f))
+                                        Switch(checked = locking, onCheckedChange = onLock)
+                                    }
+                                    BackupSection(keeper)
+                                },
+                            )
+                        }
+                    }
+                    else -> Column(Modifier.fillMaxSize()) {
+                        AnimatedContent(tab, Modifier.weight(1f), transitionSpec = { swap() }, label = "tab") { page ->
+                            if (page == "review") {
+                                ReviewScreen(inventory, album, catalog.names(), { thing, verdict -> session.decide(thing, verdict) }, { session.undo() })
+                            } else if (page == "progress") {
+                                ProgressScreen(inventory, onOpen = { tag = it; open("detail") })
+                            } else {
+                                ThingsScreen(
+                                    inventory,
+                                    album,
+                                    catalog.names(),
+                                    onAdd = { open("add") },
+                                    onSettings = { open("settings") },
+                                    onOpen = { tag = it; open("detail") },
+                                )
+                            }
+                        }
+                        BottomBar(tab) { open(it) }
+                    }
                 }
-                BottomBar(route) { route = it }
             }
         }
         if (problem.isNotEmpty() || trouble.isNotEmpty()) {
             Text(
                 problem.ifEmpty { trouble },
                 color = Color.White,
-                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).background(Accent, RoundedCornerShape(12.dp)).padding(14.dp),
+                modifier = Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(16.dp).background(Accent, RoundedCornerShape(12.dp)).padding(14.dp),
             )
         }
     }

@@ -1,5 +1,6 @@
 package app.ownly.app
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -40,55 +41,64 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun SolidButton(label: String, modifier: Modifier = Modifier, color: Color = Ink, enabled: Boolean = true, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
+        interactionSource = source,
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = Color.White),
         contentPadding = PaddingValues(horizontal = 8.dp),
-        modifier = modifier,
+        modifier = modifier.sinking(source),
     ) { Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 @Composable
 fun LineButton(label: String, modifier: Modifier = Modifier, color: Color = Ink, enabled: Boolean = true, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
+        interactionSource = source,
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
         border = BorderStroke(1.5.dp, if (enabled) color else Line),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = color),
         contentPadding = PaddingValues(horizontal = 8.dp),
-        modifier = modifier,
+        modifier = modifier.sinking(source),
     ) { Text(label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, maxLines = 1) }
 }
 
 @Composable
 fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
+    val fill by animateColorAsState(if (selected) Ink else Color.White, brisk(), label = "fill")
+    val edge by animateColorAsState(if (selected) Ink else Line, brisk(), label = "edge")
+    val text by animateColorAsState(if (selected) Color.White else Ink, brisk(), label = "text")
     Box(
         Modifier
             .height(36.dp)
             .clip(shape)
-            .background(if (selected) Ink else Color.White)
-            .border(1.dp, if (selected) Ink else Line, shape)
+            .background(fill)
+            .border(1.dp, edge, shape)
             .selectable(selected, onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = if (selected) Color.White else Ink, maxLines = 1) }
+    ) { Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium, color = text, maxLines = 1) }
 }
 
 @Composable
 fun Hint(label: String, selected: Boolean, onClick: () -> Unit) {
+    val fill by animateColorAsState(if (selected) Ink else Tile, brisk(), label = "fill")
+    val text by animateColorAsState(if (selected) Color.White else Soft, brisk(), label = "text")
     Box(
         Modifier
             .height(32.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(if (selected) Ink else Tile)
+            .background(fill)
             .selectable(selected, onClick = onClick)
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(label, fontSize = 13.sp, color = if (selected) Color.White else Soft, maxLines = 1) }
+    ) { Text(label, fontSize = 13.sp, color = text, maxLines = 1) }
 }
 
 @Composable

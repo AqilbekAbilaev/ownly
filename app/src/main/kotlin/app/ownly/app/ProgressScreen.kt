@@ -1,5 +1,8 @@
 package app.ownly.app
 
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -83,6 +86,8 @@ fun ProgressScreen(inventory: Inventory, onOpen: (String) -> Unit, modifier: Mod
 
 @Composable
 private fun Curve(counts: List<Int>) {
+    val drawn = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { drawn.animateTo(1f, calm()) }
     Canvas(Modifier.fillMaxWidth().padding(top = 18.dp).height(130.dp)) {
         val span = (counts.max() - counts.min()).coerceAtLeast(1)
         val points = counts.mapIndexed { index, count ->
@@ -92,14 +97,21 @@ private fun Curve(counts: List<Int>) {
             )
         }
         drawLine(Rule, Offset(10.dp.toPx(), size.height), Offset(size.width - 10.dp.toPx(), size.height), strokeWidth = 1.dp.toPx())
+        val measure = PathMeasure().apply {
+            setPath(
+                Path().apply {
+                    moveTo(points.first().x, points.first().y)
+                    points.drop(1).forEach { lineTo(it.x, it.y) }
+                },
+                false,
+            )
+        }
+        val reach = measure.length * drawn.value
         drawPath(
-            Path().apply {
-                moveTo(points.first().x, points.first().y)
-                points.drop(1).forEach { lineTo(it.x, it.y) }
-            },
+            Path().also { measure.getSegment(0f, reach, it, true) },
             Ink,
             style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
         )
-        drawCircle(Accent, 5.dp.toPx(), points.last())
+        drawCircle(Accent, 5.dp.toPx(), if (drawn.value < 1f) measure.getPosition(reach) else points.last())
     }
 }

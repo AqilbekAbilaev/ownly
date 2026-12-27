@@ -1,5 +1,6 @@
 package app.ownly.app
 
+import androidx.compose.animation.Crossfade
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -31,11 +32,14 @@ fun Picture(file: File?, name: String, category: String, size: Dp, stroke: Float
         }
     }
     Box(modifier.background(Tile), contentAlignment = Alignment.Center) {
-        val shown = image
-        if (shown != null) {
-            Image(shown, name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-        } else {
-            Emblem(category, size, stroke)
+        Crossfade(image, Modifier.fillMaxSize(), brisk(), "photo") { shown ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                if (shown != null) {
+                    Image(shown, name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                } else {
+                    Emblem(category, size, stroke)
+                }
+            }
         }
     }
 }

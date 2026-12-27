@@ -1,5 +1,7 @@
 package app.ownly.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -54,17 +56,18 @@ fun BottomBar(route: String, onPick: (String) -> Unit) {
             listOf(Triple("things", "Things", GridIcon), Triple("review", "Review", ReviewIcon), Triple("progress", "Progress", ProgressIcon))
                 .forEach { (key, label, icon) ->
                     val chosen = route == key
+                    val tint by animateColorAsState(if (chosen) Ink else Muted, brisk(), label = "tab")
                     Column(
                         Modifier
                             .weight(1f)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onPick(key) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(icon, label, tint = if (chosen) Ink else Muted, modifier = Modifier.size(24.dp))
+                        Icon(icon, label, tint = tint, modifier = Modifier.size(24.dp))
                         Text(
                             label,
                             fontSize = 12.sp,
-                            color = if (chosen) Ink else Muted,
+                            color = tint,
                             fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Normal,
                             modifier = Modifier.padding(top = 3.dp),
                         )
