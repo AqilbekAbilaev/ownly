@@ -1,0 +1,191 @@
+package app.ownly.domain
+
+import java.util.UUID
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertFailsWith
+import org.hamcrest.MatcherAssert.assertThat
+import org.hamcrest.Matchers.contains
+import org.hamcrest.Matchers.empty
+import org.hamcrest.Matchers.equalTo
+
+class InventoryTest {
+
+    @Test
+    fun countsAThingAddedToIt() {
+        assertThat(
+            "Inventory did not count the thing that was added",
+            Possessions(FakeClock(Random.nextLong()), FakeIds("ŧag-${UUID.randomUUID()}"))
+                .with(Label("Çoat ${Random.nextInt()}", Category("Clothes"), ""), Nowhere())
+                .count(),
+            equalTo(1),
+        )
+    }
+
+    @Test
+    fun rejectsABlankName() {
+        assertFailsWith<IllegalArgumentException>("Inventory accepted a thing with a blank name") {
+            Possessions(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .with(Label(" \t ", Category("Bööks"), ""), Nowhere())
+        }
+    }
+
+    @Test
+    fun listsOwnedThingsNewestFirst() {
+        val first = "Öld ${UUID.randomUUID()}"
+        val second = "Néw ${UUID.randomUUID()}"
+        assertThat(
+            "Inventory did not list the newest thing first",
+            Possessions(FakeClock(Random.nextLong()), FakeIds("a${Random.nextInt()}", "b${Random.nextInt()}"))
+                .with(Label(first, Category("Tools"), ""), Nowhere())
+                .with(Label(second, Category("Tools"), ""), Nowhere())
+                .owned(Everything())
+                .map { it.print(FakeCard()).text("name") },
+            contains(second, first),
+        )
+    }
+
+    @Test
+    fun stopsCountingADonatedThing() {
+        val tag = "ðonate-${UUID.randomUUID()}"
+        assertThat(
+            "Inventory still counted a thing that was donated",
+            Possessions(FakeClock(Random.nextLong()), FakeIds(tag))
+                .with(Label("Hoodie ${Random.nextInt()}", Category("Clothes"), ""), Nowhere())
+                .decided(tag, Donate())
+                .count(),
+            equalTo(0),
+        )
+    }
+
+    @Test
+    fun keepsCountingAKeptThing() {
+        val tag = "këep-${UUID.randomUUID()}"
+        assertThat(
+            "Inventory stopped counting a thing that was kept",
+            Possessions(FakeClock(Random.nextLong()), FakeIds(tag))
+                .with(Label("Lamp ${Random.nextInt()}", Category("Furniture"), ""), Nowhere())
+                .decided(tag, Keep())
+                .count(),
+            equalTo(1),
+        )
+    }
+
+    @Test
+    fun listsThingsLetGoNewestFirst() {
+        val first = "ƒirst-${UUID.randomUUID()}"
+        val second = "šecond-${UUID.randomUUID()}"
+        assertThat(
+            "Inventory did not list the most recent thing let go first",
+            Possessions(FakeClock(Random.nextLong()), FakeIds(first, second))
+                .with(Label("Gone ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+                .with(Label("Gone ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+                .decided(first, Trash())
+                .decided(second, Donate())
+                .gone()
+                .map { it.tagged(second) },
+            contains(true, false),
+        )
+    }
+
+    @Test
+    fun failsOnAnUnknownTag() {
+        assertFailsWith<NoSuchElementException>("Inventory decided on a thing it does not hold") {
+            Possessions(FakeClock(Random.nextLong()), FakeIds("ķnown-${Random.nextInt()}"))
+                .with(Label("Mug ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+                .decided("üñknown-${UUID.randomUUID()}", Keep())
+        }
+    }
+
+    @Test
+    fun restoresAThingOnUndo() {
+        val tag = "ündo-${UUID.randomUUID()}"
+        assertThat(
+            "Inventory did not bring back the thing after undo",
+            Possessions(FakeClock(Random.nextLong()), FakeIds(tag))
+                .with(Label("Jeans ${Random.nextInt()}", Category("Clothes"), ""), Nowhere())
+                .decided(tag, Sell(Random.nextLong(0, 1_000_000)))
+                .undone()
+                .count(),
+            equalTo(1),
+        )
+    }
+
+    @Test
+    fun undoesOnlyTheLastDecision() {
+        val kept = "ķept-${UUID.randomUUID()}"
+        val trashed = "ŧrashed-${UUID.randomUUID()}"
+        assertThat(
+            "Inventory undid more than the last decision",
+            Possessions(FakeClock(Random.nextLong()), FakeIds(kept, trashed))
+                .with(Label("Pen ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+                .with(Label("Cup ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+                .decided(kept, Trash())
+                .decided(trashed, Trash())
+                .undone()
+                .gone()
+                .map { it.tagged(kept) },
+            contains(true),
+        )
+    }
+
+    @Test
+    fun refusesToUndoWithNothingDecided() {
+        assertFailsWith<IllegalStateException>("Inventory undid a decision that was never made") {
+            Possessions(FakeClock(Random.nextLong()), FakeIds("ń${Random.nextInt()}"))
+                .with(Label("Bag ${Random.nextInt()}", Category("Shoes and bags"), ""), Nowhere())
+                .undone()
+        }
+    }
+
+    @Test
+    fun countsOwnedThingsInACategory() {
+        assertThat(
+            "Inventory miscounted the things in a category",
+            Possessions(FakeClock(Random.nextLong()), FakeIds("a${Random.nextInt()}", "b${Random.nextInt()}", "c${Random.nextInt()}"))
+                .with(Label("Shirt ${Random.nextInt()}", Category("Çlothes"), ""), Nowhere())
+                .with(Label("Phone ${Random.nextInt()}", Category("Electronics"), ""), Nowhere())
+                .with(Label("Scarf ${Random.nextInt()}", Category("Çlothes"), ""), Nowhere())
+                .count(Category("Çlothes")),
+            equalTo(2),
+        )
+    }
+
+    @Test
+    fun suggestsTheMostUsedPlacesFirst() {
+        assertThat(
+            "Inventory did not suggest the most used place first",
+            Possessions(FakeClock(Random.nextLong()), FakeIds("a${Random.nextInt()}", "b${Random.nextInt()}", "c${Random.nextInt()}"))
+                .with(Label("Book ${Random.nextInt()}", Category("Books"), ""), Place("Ǻttic"))
+                .with(Label("Book ${Random.nextInt()}", Category("Books"), ""), Place("Shelf"))
+                .with(Label("Book ${Random.nextInt()}", Category("Books"), ""), Place("Shelf"))
+                .places(),
+            contains("Shelf", "Ǻttic"),
+        )
+    }
+
+    @Test
+    fun findsOwnedThingsMatchingAQuery() {
+        val tag = "đesk-${UUID.randomUUID()}"
+        assertThat(
+            "Inventory did not find the thing kept at the asked place",
+            Possessions(FakeClock(Random.nextLong()), FakeIds(tag, "other-${Random.nextInt()}"))
+                .with(Label("Laptop ${Random.nextInt()}", Category("Electronics"), ""), Place("Désk"))
+                .with(Label("Kettle ${Random.nextInt()}", Category("Kitchen"), ""), Place("Kitchen"))
+                .owned(AtPlace(Place("Désk")))
+                .map { it.tagged(tag) },
+            contains(true),
+        )
+    }
+
+    @Test
+    fun hasNothingGoneAtFirst() {
+        assertThat(
+            "Inventory reported things let go before any decision",
+            Possessions(FakeClock(Random.nextLong()), FakeIds("f${Random.nextInt()}"))
+                .with(Label("Fork ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+                .gone(),
+            empty(),
+        )
+    }
+}
