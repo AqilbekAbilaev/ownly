@@ -1,0 +1,103 @@
+package app.ownly.app
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import app.ownly.domain.Category
+import app.ownly.domain.Label
+import app.ownly.domain.Nowhere
+import app.ownly.domain.Place
+import app.ownly.domain.Spot
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun AddScreen(places: List<String>, onSave: (Label, Spot) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    var name by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf(Starting.first()) }
+    var place by remember { mutableStateOf("") }
+    var notes by remember { mutableStateOf("") }
+    var today by remember { mutableIntStateOf(0) }
+    fun save() = onSave(Label(name, Category(category), notes), if (place.isBlank()) Nowhere() else Place(place))
+    Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onClose) { Text("Cancel", color = Muted) }
+            Text("New item", fontWeight = FontWeight.SemiBold, fontSize = 17.sp, modifier = Modifier.weight(1f).padding(start = 40.dp))
+            Text(if (today > 0) "$today added" else "", color = Muted, fontSize = 13.sp)
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Name") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Text("Category", color = Muted, fontSize = 13.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Starting.forEach { option -> Chip(option, category == option) { category = option } }
+            }
+            OutlinedTextField(
+                value = place,
+                onValueChange = { place = it },
+                label = { Text("Where it's kept") },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                places.take(6).forEach { option -> Chip(option, place.trim() == option) { place = option } }
+            }
+            OutlinedTextField(
+                value = notes,
+                onValueChange = { notes = it },
+                label = { Text("Notes") },
+                placeholder = { Text("Size, color, anything else") },
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(
+                onClick = { save(); onClose() },
+                enabled = name.isNotBlank(),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.weight(1f).height(54.dp),
+            ) { Text("Save", color = Ink, fontWeight = FontWeight.SemiBold) }
+            Button(
+                onClick = { save(); name = ""; notes = ""; today += 1 },
+                enabled = name.isNotBlank(),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
+                modifier = Modifier.weight(1f).height(54.dp),
+            ) { Text("Save and add next", fontWeight = FontWeight.SemiBold) }
+        }
+    }
+}
