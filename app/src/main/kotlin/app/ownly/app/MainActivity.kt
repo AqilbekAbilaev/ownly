@@ -1,0 +1,99 @@
+package app.ownly.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.room3.Room
+import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import app.ownly.domain.Clock
+import app.ownly.domain.Ids
+import app.ownly.domain.Stored
+import app.ownly.storage.RoomLedger
+import app.ownly.storage.Vault
+import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+
+/**
+ * The single window of the app, which opens the database and shows the screens.
+ */
+class MainActivity : ComponentActivity() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        enableEdgeToEdge()
+        val session = Session(lifecycleScope, Dispatchers.IO.limitedParallelism(1)) {
+            val ledger = RoomLedger(
+                Room.databaseBuilder<Vault>(
+                    applicationContext,
+                    getDatabasePath("ownly.db").also { it.parentFile?.mkdirs() }.absolutePath,
+                )
+                    .setDriver(BundledSQLiteDriver())
+                    .build(),
+            )
+            Stored(ledger.inventory(SystemClock(), RandomIds()), ledger)
+        }
+        setContent {
+            OwnlyTheme {
+                Surface(Modifier.fillMaxSize()) {
+                    Ownly(session)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun Ownly(session: Session) {
+    val inventory by session.inventory().collectAsStateWithLifecycle()
+    val problem by session.problem().collectAsStateWithLifecycle()
+    var adding by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+        if (adding) {
+            BackHandler { adding = false }
+            AddScreen(inventory.places(), { label, spot -> session.add(label, spot) }, { adding = false })
+        } else {
+            ThingsScreen(inventory, onAdd = { adding = true }, onOpen = {})
+        }
+        if (problem.isNotEmpty()) {
+            Text(
+                problem,
+                color = Color.White,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(16.dp).background(Accent, RoundedCornerShape(12.dp)).padding(14.dp),
+            )
+        }
+    }
+}
+
+/**
+ * The phone's own clock.
+ */
+class SystemClock : Clock {
+    override fun now(): Long = System.currentTimeMillis()
+}
+
+/**
+ * A source of random tags that never repeat in practice.
+ */
+class RandomIds : Ids {
+    override fun next(): String = UUID.randomUUID().toString()
+}

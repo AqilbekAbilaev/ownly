@@ -12,6 +12,8 @@ interface Inventory {
     fun owned(query: Query): List<Thing>
     fun gone(): List<Thing>
     fun places(): List<String>
+    fun thing(tag: String): Thing
+    fun latest(): Thing
 }
 
 /**
@@ -34,9 +36,9 @@ class Possessions(
         )
     }
     override fun decided(tag: String, verdict: Verdict): Inventory {
-        if (things.none { it.tagged(tag) }) throw NoSuchElementException("Inventory holds no thing tagged $tag")
+        val thing = thing(tag).decided(verdict.event(clock.now()))
         return Possessions(
-            things.map { if (it.tagged(tag)) it.decided(verdict.event(clock.now())) else it },
+            things.map { if (it.tagged(tag)) thing else it },
             journal + tag,
             clock,
             ids,
@@ -60,4 +62,7 @@ class Possessions(
     override fun places(): List<String> = things.filter { it.owned() }
         .fold<Thing, Tally>(Places()) { tally, thing -> thing.lodged(tally) }
         .list()
+    override fun thing(tag: String): Thing = things.firstOrNull { it.tagged(tag) }
+        ?: throw NoSuchElementException("Inventory holds no thing tagged $tag")
+    override fun latest(): Thing = things.lastOrNull() ?: throw NoSuchElementException("Inventory holds no things yet")
 }

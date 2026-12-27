@@ -27,7 +27,7 @@ class SessionTest {
 
     @Test
     fun showsAThingAfterAddingIt() = runTest {
-        val session = Session(backgroundScope, StandardTestDispatcher(testScheduler)) {
+        val session = Session(this, StandardTestDispatcher(testScheduler)) {
             Possessions(FixedClock(Random.nextLong()), ListedIds("t${Random.nextInt()}"))
         }
         advanceUntilIdle()
@@ -38,7 +38,7 @@ class SessionTest {
 
     @Test
     fun leavesTheInventoryAloneUntilTheBackgroundWorkRuns() = runTest {
-        val session = Session(backgroundScope, StandardTestDispatcher(testScheduler)) {
+        val session = Session(this, StandardTestDispatcher(testScheduler)) {
             Possessions(FixedClock(Random.nextLong()), ListedIds("t${Random.nextInt()}"))
         }
         advanceUntilIdle()
@@ -49,7 +49,7 @@ class SessionTest {
     @Test
     fun loadsTheInventoryInTheBackground() = runTest {
         val tag = "l-${UUID.randomUUID()}"
-        val session = Session(backgroundScope, StandardTestDispatcher(testScheduler)) {
+        val session = Session(this, StandardTestDispatcher(testScheduler)) {
             Possessions(FixedClock(Random.nextLong()), ListedIds(tag))
                 .with(Label("Book ${Random.nextInt()}", Category("Books"), ""), Nowhere())
         }
@@ -60,7 +60,7 @@ class SessionTest {
     @Test
     fun showsADecision() = runTest {
         val tag = "d-${UUID.randomUUID()}"
-        val session = Session(backgroundScope, StandardTestDispatcher(testScheduler)) {
+        val session = Session(this, StandardTestDispatcher(testScheduler)) {
             Possessions(FixedClock(Random.nextLong()), ListedIds(tag))
                 .with(Label("Hoodie ${Random.nextInt()}", Category("Clothes"), ""), Nowhere())
         }
@@ -73,7 +73,7 @@ class SessionTest {
     @Test
     fun undoesTheLastDecision() = runTest {
         val tag = "u-${UUID.randomUUID()}"
-        val session = Session(backgroundScope, StandardTestDispatcher(testScheduler)) {
+        val session = Session(this, StandardTestDispatcher(testScheduler)) {
             Possessions(FixedClock(Random.nextLong()), ListedIds(tag))
                 .with(Label("Jeans ${Random.nextInt()}", Category("Clothes"), ""), Nowhere())
         }
@@ -86,7 +86,7 @@ class SessionTest {
 
     @Test
     fun reportsAChangeThatFailed() = runTest {
-        val session = Session(backgroundScope, StandardTestDispatcher(testScheduler)) {
+        val session = Session(this, StandardTestDispatcher(testScheduler)) {
             Possessions(FixedClock(Random.nextLong()), ListedIds("t${Random.nextInt()}"))
         }
         advanceUntilIdle()

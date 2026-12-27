@@ -16,12 +16,12 @@ interface Ledger {
 class Stored(private val origin: Inventory, private val ledger: Ledger) : Inventory {
     override fun with(description: Description, spot: Spot): Inventory {
         val next = origin.with(description, spot)
-        ledger.admit(next.owned(Everything()).first())
+        ledger.admit(next.latest())
         return Stored(next, ledger)
     }
     override fun decided(tag: String, verdict: Verdict): Inventory {
         val next = origin.decided(tag, verdict)
-        ledger.record((next.owned(Everything()) + next.gone()).first { it.tagged(tag) })
+        ledger.record(next.thing(tag))
         return Stored(next, ledger)
     }
     override fun undone(): Inventory {
@@ -34,4 +34,6 @@ class Stored(private val origin: Inventory, private val ledger: Ledger) : Invent
     override fun owned(query: Query): List<Thing> = origin.owned(query)
     override fun gone(): List<Thing> = origin.gone()
     override fun places(): List<String> = origin.places()
+    override fun thing(tag: String): Thing = origin.thing(tag)
+    override fun latest(): Thing = origin.latest()
 }

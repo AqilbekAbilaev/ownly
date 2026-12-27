@@ -111,19 +111,21 @@ Build only what the requirements' version 1 scope lists. Ideas under "Later" wai
 
 The storage layer may use nullable columns and property accessors where Room requires them. Keep those classes internal to storage, behind a domain interface, so the domain stays strict.
 
+The screen layer in `app/` may use top-level composable functions, screen state and constants where Jetpack Compose requires them. Keep it thin: every rule about things lives in the strict domain, and the screen only shows and asks.
+
 ## Stack
 
 - Kotlin Multiplatform. Android ships first; a desktop app (Compose Multiplatform, JVM) comes later and shares the code.
-- `shared/`: domain logic in `commonMain`, tests in `jvmTest` (Hamcrest needs the JVM). No Android SDK needed.
-- Planned next: Room (KMP) for storage, an Android app module with Jetpack Compose.
+- `shared/`: domain and Room storage in `commonMain`, tests in `jvmTest` (Hamcrest needs the JVM). Targets the JVM and Android.
+- `app/`: the Android app, built with Jetpack Compose. Its session runs all database work in the background.
 - No server, no account, no internet access in version 1. Data stays on the device.
 
 ## Commands
 
-- Run the tests: `gradle :shared:jvmTest`
+- Run all tests: `./gradlew :shared:jvmTest :app:testDebugUnitTest`
+- Build the installable app: `./gradlew :app:assembleDebug` (needs the Android SDK; `local.properties` points at it)
 
 ## Status
 
-- Done: the domain follows the rules above (issue #1).
-- Done: storage (issue #6). `Stored` wraps an inventory and tells a `Ledger` about each change; `RoomLedger` keeps one database row per event and replays them to rebuild the inventory. Tests run against a real SQLite file. 61 tests, all passing.
-- Next: the Android app module with the first screens, so a debug APK can be installed.
+- Done: domain (#1), storage (#6), the Android app with the Things and Add item screens (#10).
+- Next: item detail and review, then progress, then photos, export and import, and the app lock.
