@@ -2,11 +2,11 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "7b3cccc802da25598cc02177b920a016",
+    "identityHash": "626a408f16fe0124fa37c67830786fb6",
     "entities": [
       {
         "tableName": "events",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tag` TEXT NOT NULL, `kind` TEXT NOT NULL, `moment` INTEGER NOT NULL, `name` TEXT, `category` TEXT, `notes` TEXT, `place` TEXT, `amount` INTEGER)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tag` TEXT NOT NULL, `kind` TEXT NOT NULL, `moment` INTEGER NOT NULL, `name` TEXT, `category` TEXT, `notes` TEXT, `place` TEXT, `amount` INTEGER, `photo` TEXT)",
         "fields": [
           {
             "fieldPath": "id",
@@ -56,6 +56,11 @@
             "fieldPath": "amount",
             "columnName": "amount",
             "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "photo",
+            "columnName": "photo",
+            "affinity": "TEXT"
           }
         ],
         "primaryKey": {
@@ -68,7 +73,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7b3cccc802da25598cc02177b920a016')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '626a408f16fe0124fa37c67830786fb6')"
     ]
   }
 }

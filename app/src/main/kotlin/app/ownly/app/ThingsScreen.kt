@@ -42,7 +42,7 @@ import app.ownly.domain.Inventory
 import app.ownly.domain.Mentioning
 
 @Composable
-fun ThingsScreen(inventory: Inventory, onAdd: () -> Unit, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+fun ThingsScreen(inventory: Inventory, album: Album, onAdd: () -> Unit, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
     var search by remember { mutableStateOf("") }
     var chosen by remember { mutableStateOf("") }
     val query = Both(
@@ -87,7 +87,7 @@ fun ThingsScreen(inventory: Inventory, onAdd: () -> Unit, onOpen: (String) -> Un
                 contentPadding = PaddingValues(bottom = 96.dp),
             ) {
                 items(things.map { it.print(Face()) }, key = { it.text("tag") }) { face ->
-                    ThingTile(face) { onOpen(face.text("tag")) }
+                    ThingTile(face, album) { onOpen(face.text("tag")) }
                 }
             }
         }
@@ -113,14 +113,15 @@ fun Chip(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-fun ThingTile(face: Face, onClick: () -> Unit) {
+fun ThingTile(face: Face, album: Album, onClick: () -> Unit) {
     Column(Modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)) {
-        Box(
-            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Tile),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(face.text("name").take(1).uppercase(), fontSize = 40.sp, color = Muted, fontWeight = FontWeight.Bold)
-        }
+        Picture(
+            face.text("photo").takeIf { it.isNotEmpty() }?.let { album.file(it) },
+            face.text("name"),
+            40.sp,
+            Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)),
+            360,
+        )
         Text(face.text("name"), fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
         Text(face.text("place"), color = Muted, fontSize = 13.sp)
     }

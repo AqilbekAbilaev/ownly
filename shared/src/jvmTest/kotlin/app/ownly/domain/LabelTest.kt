@@ -4,6 +4,7 @@ import java.util.UUID
 import kotlin.random.Random
 import kotlin.test.Test
 import org.hamcrest.MatcherAssert.assertThat
+import org.hamcrest.Matchers.emptyString
 import org.hamcrest.Matchers.equalTo
 
 /**
@@ -62,6 +63,25 @@ class LabelTest {
             "Label belonged to a category it is not in",
             Label("Pan ${Random.nextInt()}", Category("Kitchen"), "").under(Category("Bööks")),
             equalTo(false),
+        )
+    }
+
+    @Test
+    fun printsItsPhoto() {
+        val path = "photos/ƥhoto-${UUID.randomUUID()}.jpg"
+        assertThat(
+            "Label did not print the path of its photo",
+            Label("Coat ${Random.nextInt()}", Category("Clothes"), "", Photo(path)).print(FakeCard()).text("photo"),
+            equalTo(path),
+        )
+    }
+
+    @Test
+    fun printsNothingWithoutAPhoto() {
+        assertThat(
+            "Label without a photo printed one",
+            Label("Hat ${Random.nextInt()}", Category("Clothes"), "", NoPhoto()).print(FakeCard()).text("photo"),
+            emptyString(),
         )
     }
 }

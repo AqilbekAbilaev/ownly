@@ -23,7 +23,9 @@ import app.ownly.domain.Kept
 import app.ownly.domain.Label
 import app.ownly.domain.Ledger
 import app.ownly.domain.NoPrice
+import app.ownly.domain.NoPhoto
 import app.ownly.domain.Nowhere
+import app.ownly.domain.Photo
 import app.ownly.domain.Place
 import app.ownly.domain.Possessions
 import app.ownly.domain.Sold
@@ -53,6 +55,7 @@ class RoomLedger(private val vault: Vault) : Ledger {
                     sheet.text("notes"),
                     sheet.text("place"),
                     null,
+                    sheet.text("photo"),
                 ),
             )
         }
@@ -72,6 +75,7 @@ class RoomLedger(private val vault: Vault) : Ledger {
                     null,
                     null,
                     sheet.optional("amount"),
+                    null,
                 ),
             )
         }
@@ -90,6 +94,7 @@ class RoomLedger(private val vault: Vault) : Ledger {
                     sheet.text("notes"),
                     sheet.text("place"),
                     null,
+                    sheet.text("photo"),
                 ),
             )
         }
@@ -145,10 +150,16 @@ class EventRow(
     val notes: String?,
     val place: String?,
     val amount: Long?,
+    val photo: String?,
 ) {
     fun thing(): Thing = Belonging(tag, label(), spot(), Story(Added(moment)))
     fun revision(thing: Thing): Thing = thing.revised(label(), spot())
-    private fun label(): Label = Label(name.orEmpty(), Category(category.orEmpty()), notes.orEmpty())
+    private fun label(): Label = Label(
+        name.orEmpty(),
+        Category(category.orEmpty()),
+        notes.orEmpty(),
+        if (photo.isNullOrBlank()) NoPhoto() else Photo(photo),
+    )
     private fun spot(): Spot = if (place.isNullOrBlank()) Nowhere() else Place(place)
     fun event(): Event = when (kind) {
         "kept" -> Kept(moment)
