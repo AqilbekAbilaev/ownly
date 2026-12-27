@@ -11,6 +11,7 @@ import app.ownly.domain.Keep
 import app.ownly.domain.NoPrice
 import app.ownly.domain.Label
 import app.ownly.domain.Nowhere
+import app.ownly.domain.Photo
 import app.ownly.domain.Place
 import app.ownly.domain.Possessions
 import app.ownly.domain.Sell
@@ -208,6 +209,43 @@ class RoomLedgerTest {
                 .print(FakeCard())
                 .text("status"),
             equalTo("sold"),
+        )
+    }
+
+    @Test
+    fun restoresThePhotoOfAStoredThing() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "ƿ-${UUID.randomUUID()}"
+        val path = "photos/${UUID.randomUUID()}.jpg"
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), RoomLedger(vault.open()))
+            .with(Label("Camera ${Random.nextInt()}", Category("Electronics"), "", Photo(path)), Nowhere())
+        assertThat(
+            "The photo did not come back after reopening",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .thing(tag)
+                .print(FakeCard())
+                .text("photo"),
+            equalTo(path),
+        )
+    }
+
+    @Test
+    fun restoresAPhotoAddedByAnEdit() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "ȝ-${UUID.randomUUID()}"
+        val path = "photos/${UUID.randomUUID()}.jpg"
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), RoomLedger(vault.open()))
+            .with(Label("Vase ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+            .revised(tag, Label("Vase ${Random.nextInt()}", Category("Other"), "", Photo(path)), Nowhere())
+        assertThat(
+            "The photo from an edit did not come back after reopening",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .thing(tag)
+                .print(FakeCard())
+                .text("photo"),
+            equalTo(path),
         )
     }
 }
