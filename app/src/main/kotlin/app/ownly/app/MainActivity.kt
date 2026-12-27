@@ -1,5 +1,13 @@
 package app.ownly.app
 
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.material3.Switch
+import android.widget.Toast
+import androidx.core.content.ContextCompat
+import androidx.biometric.BiometricPrompt
+import androidx.biometric.BiometricManager
+import androidx.fragment.app.FragmentActivity
 import java.time.LocalDate
 import androidx.compose.ui.unit.sp
 import androidx.compose.material3.TextButton
@@ -11,7 +19,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.rememberLauncherForActivityResult
 import android.net.Uri
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -53,7 +60,8 @@ import kotlinx.coroutines.Dispatchers
 /**
  * The single window of the app, which opens the database and shows the screens.
  */
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+    private var gate by mutableStateOf<Lock>(Gate(false))
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
         enableEdgeToEdge()
@@ -82,18 +90,68 @@ class MainActivity : ComponentActivity() {
         )
         val album = Album(applicationContext)
         val settings = Settings(applicationContext)
+        gate = Gate(settings.locked(), state?.getBoolean("open") == true || !settings.locked())
         setContent {
             OwnlyTheme {
                 Surface(Modifier.fillMaxSize()) {
-                    Ownly(session, album, settings, keeper)
+                    if (gate.locked()) {
+                        LockScreen { unlock() }
+                    } else {
+                        Ownly(session, album, settings, keeper, gate.on()) { on -> toggle(settings, on) }
+                    }
                 }
             }
         }
     }
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) gate = gate.shut()
+    }
+    override fun onSaveInstanceState(state: Bundle) {
+        super.onSaveInstanceState(state)
+        state.putBoolean("open", !gate.locked())
+    }
+    private fun ready(): Boolean = BiometricManager.from(this).canAuthenticate(KEYS) == BiometricManager.BIOMETRIC_SUCCESS
+    private fun toggle(settings: Settings, on: Boolean) {
+        if (on && !ready()) {
+            Toast.makeText(this, "Set a screen lock on this phone first", Toast.LENGTH_LONG).show()
+        } else {
+            settings.lock(on)
+            gate = gate.switched(on)
+        }
+    }
+    private fun unlock() {
+        if (!ready()) {
+            gate = gate.opened()
+        } else {
+            BiometricPrompt(
+                this,
+                ContextCompat.getMainExecutor(this),
+                object : BiometricPrompt.AuthenticationCallback() {
+                    override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                        gate = gate.opened()
+                    }
+                },
+            ).authenticate(
+                BiometricPrompt.PromptInfo.Builder().setTitle("Unlock Ownly").setAllowedAuthenticators(KEYS).build(),
+            )
+        }
+    }
+}
+
+private const val KEYS = BiometricManager.Authenticators.BIOMETRIC_WEAK or BiometricManager.Authenticators.DEVICE_CREDENTIAL
+
+@Composable
+fun LockScreen(onUnlock: () -> Unit) {
+    LaunchedEffect(Unit) { onUnlock() }
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("Ownly is locked", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink)
+        TextButton(onClick = onUnlock, modifier = Modifier.padding(top = 12.dp)) { Text("Unlock", color = Ink) }
+    }
 }
 
 @Composable
-fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper) {
+fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, locking: Boolean, onLock: (Boolean) -> Unit) {
     val inventory by session.inventory().collectAsStateWithLifecycle()
     val problem by session.problem().collectAsStateWithLifecycle()
     var route by remember { mutableStateOf("things") }
@@ -146,7 +204,13 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper) {
                             onRemove = { name ->
                                 shelve { catalog.without(name).also { session.recategorise(Category(name), Category("Other")) } }
                             },
-                            extra = { BackupSection(keeper) },
+                            extra = {
+                                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text("Lock with fingerprint or PIN", color = Ink, modifier = Modifier.weight(1f))
+                                    Switch(checked = locking, onCheckedChange = onLock)
+                                }
+                                BackupSection(keeper)
+                            },
                         )
                     } else if (route == "progress") {
                         ProgressScreen(inventory, onOpen = { tag = it; route = "detail" })

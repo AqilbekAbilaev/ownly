@@ -127,5 +127,5 @@ The screen layer in `app/` may use top-level composable functions, screen state 
 
 ## Status
 
-- Done: domain (#1), storage (#6), the Android app with the Things and Add item screens (#10).
-- Next: item detail and review, then progress, then photos, export and import, and the app lock.
+- Done: every version 1 feature. Domain (#1), storage (#6), the app with Things and Add item (#10), detail with edit and let go (#12), review (#14), progress (#16), photos and bulk import (#18), place filters and editable categories (#20), export and import (#22), and the app lock (#24).
+- Next: build the installable APK, then fix what real use on a phone turns up.

@@ -15,6 +15,10 @@ class Settings(private val context: Context) {
             ?.filter { it.isNotBlank() }
             ?: Starting,
     )
+    fun locked(): Boolean = context.getSharedPreferences("ownly", Context.MODE_PRIVATE).getBoolean("lock", false)
+    fun lock(on: Boolean) {
+        context.getSharedPreferences("ownly", Context.MODE_PRIVATE).edit().putBoolean("lock", on).apply()
+    }
     fun save(catalog: Catalog) {
         context.getSharedPreferences("ownly", Context.MODE_PRIVATE).edit().putString("categories", catalog.names().joinToString("\n")).apply()
     }

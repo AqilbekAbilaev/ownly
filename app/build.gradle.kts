@@ -31,6 +31,8 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.sqlite.bundled)
     implementation(libs.exif)
+    implementation(libs.biometric)
+    implementation(libs.fragment)
     testImplementation(kotlin("test-junit"))
     testImplementation(libs.hamcrest)
     testImplementation(libs.coroutines.test)
