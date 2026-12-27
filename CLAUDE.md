@@ -114,7 +114,7 @@ The storage layer may use nullable columns and property accessors where Room req
 ## Stack
 
 - Kotlin Multiplatform. Android ships first; a desktop app (Compose Multiplatform, JVM) comes later and shares the code.
-- `shared/`: domain logic in `commonMain`, tests in `commonTest`. Runs on the JVM target with no Android SDK needed.
+- `shared/`: domain logic in `commonMain`, tests in `jvmTest` (Hamcrest needs the JVM). No Android SDK needed.
 - Planned next: Room (KMP) for storage, an Android app module with Jetpack Compose.
 - No server, no account, no internet access in version 1. Data stays on the device.
 
@@ -124,5 +124,5 @@ The storage layer may use nullable columns and property accessors where Room req
 
 ## Status
 
-- Done: a first in-memory domain with 22 passing tests. It predates the rules above and is being rewritten to follow them.
-- Next: rewrite the domain under the rules, tests first, then storage with Room.
+- Done: the domain follows the rules above (issue #1). Things are composed of a tag, a label, a spot and a story; the inventory is immutable; everything prints onto a card. 47 tests, all passing.
+- Next: storage with Room, tests first, so the inventory survives closing the app.

@@ -1,0 +1,39 @@
+package app.ownly.domain
+
+/**
+ * Everything the owner has and has let go, with every change returning a new inventory.
+ */
+interface Inventory {
+    fun with(description: Description, spot: Spot): Inventory
+    fun decided(tag: String, verdict: Verdict): Inventory
+    fun undone(): Inventory
+    fun count(): Int
+    fun count(kind: Kind): Int
+    fun owned(query: Query): List<Thing>
+    fun gone(): List<Thing>
+    fun places(): List<String>
+}
+
+/**
+ * An inventory held in memory, with the order of decisions kept for undo.
+ */
+class Possessions(private val things: List<Thing>, private val journal: List<String>, private val clock: Clock, private val ids: Ids) : Inventory {
+    constructor(clock: Clock, ids: Ids) : this(emptyList(), emptyList(), clock, ids)
+    override fun with(description: Description, spot: Spot): Inventory {
+        require(!description.blank()) { "Inventory cannot hold a thing without a name" }
+        return Possessions(things + Belonging(ids.next(), description, spot, Story(Added(clock.now()))), journal, clock, ids)
+    }
+    override fun decided(tag: String, verdict: Verdict): Inventory {
+        if (things.none { it.tagged(tag) }) throw NoSuchElementException("Inventory holds no thing tagged $tag")
+        return Possessions(things.map { if (it.tagged(tag)) it.decided(verdict.event(clock.now())) else it }, journal + tag, clock, ids)
+    }
+    override fun undone(): Inventory {
+        check(journal.isNotEmpty()) { "Inventory has no decision to undo" }
+        return Possessions(things.map { if (it.tagged(journal.last())) it.undone() else it }, journal.dropLast(1), clock, ids)
+    }
+    override fun count(): Int = things.count { it.owned() }
+    override fun count(kind: Kind): Int = things.count { it.owned() && it.under(kind) }
+    override fun owned(query: Query): List<Thing> = things.reversed().filter { it.owned() && query.admits(it) }
+    override fun gone(): List<Thing> = journal.reversed().distinct().map { tag -> things.first { it.tagged(tag) } }.filter { !it.owned() }
+    override fun places(): List<String> = things.filter { it.owned() }.fold<Thing, Tally>(Places()) { tally, thing -> thing.lodged(tally) }.list()
+}
