@@ -28,8 +28,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
@@ -194,44 +194,49 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
                     { route = "detail" },
                 )
             }
+            "settings" -> {
+                BackHandler { route = "things" }
+                Column(Modifier.fillMaxSize()) {
+                    IconButton(onClick = { route = "things" }, modifier = Modifier.padding(start = 4.dp, top = 4.dp)) {
+                        Icon(BackIcon, "Back", tint = Ink)
+                    }
+                    SettingsScreen(
+                        catalog,
+                        onAdd = { name -> shelve { catalog.with(name) } },
+                        onRename = { from, to ->
+                            shelve { catalog.renamed(from, to).also { session.recategorise(Category(from), Category(to.trim())) } }
+                        },
+                        onRemove = { name ->
+                            shelve { catalog.without(name).also { session.recategorise(Category(name), Category("Other")) } }
+                        },
+                        extra = {
+                            Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Lock with fingerprint or PIN", color = Ink, modifier = Modifier.weight(1f))
+                                Switch(checked = locking, onCheckedChange = onLock)
+                            }
+                            BackupSection(keeper)
+                        },
+                    )
+                }
+            }
             else -> Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f)) {
                     if (route == "review") {
                         ReviewScreen(inventory, album, catalog.names(), { thing, verdict -> session.decide(thing, verdict) }, { session.undo() })
-                    } else if (route == "settings") {
-                        SettingsScreen(
-                            catalog,
-                            onAdd = { name -> shelve { catalog.with(name) } },
-                            onRename = { from, to ->
-                                shelve { catalog.renamed(from, to).also { session.recategorise(Category(from), Category(to.trim())) } }
-                            },
-                            onRemove = { name ->
-                                shelve { catalog.without(name).also { session.recategorise(Category(name), Category("Other")) } }
-                            },
-                            extra = {
-                                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text("Lock with fingerprint or PIN", color = Ink, modifier = Modifier.weight(1f))
-                                    Switch(checked = locking, onCheckedChange = onLock)
-                                }
-                                BackupSection(keeper)
-                            },
-                        )
                     } else if (route == "progress") {
                         ProgressScreen(inventory, onOpen = { tag = it; route = "detail" })
                     } else {
-                        ThingsScreen(inventory, album, catalog.names(), onAdd = { route = "add" }, onOpen = { tag = it; route = "detail" })
-                    }
-                }
-                NavigationBar(containerColor = Color.White) {
-                    listOf("things" to "Things", "review" to "Review", "progress" to "Progress", "settings" to "Settings").forEach { (key, label) ->
-                        NavigationBarItem(
-                            selected = route == key,
-                            onClick = { route = key },
-                            icon = {},
-                            label = { Text(label, fontWeight = if (route == key) FontWeight.Bold else FontWeight.Normal) },
+                        ThingsScreen(
+                            inventory,
+                            album,
+                            catalog.names(),
+                            onAdd = { route = "add" },
+                            onSettings = { route = "settings" },
+                            onOpen = { tag = it; route = "detail" },
                         )
                     }
                 }
+                BottomBar(route) { route = it }
             }
         }
         if (problem.isNotEmpty() || trouble.isNotEmpty()) {

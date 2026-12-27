@@ -11,15 +11,19 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,6 +53,7 @@ fun ThingsScreen(
     album: Album,
     names: List<String>,
     onAdd: () -> Unit,
+    onSettings: () -> Unit,
     onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -64,7 +69,10 @@ fun ThingsScreen(
     )
     Box(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-            Text("You own", color = Muted, fontSize = 14.sp, modifier = Modifier.padding(top = 24.dp))
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("You own", color = Muted, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                IconButton(onClick = onSettings) { Icon(SlidersIcon, "Settings", tint = Ink) }
+            }
             Row(verticalAlignment = Alignment.Bottom) {
                 Text("${inventory.count()}", fontSize = 48.sp, fontWeight = FontWeight.Bold, color = Ink)
                 Text(" things", fontSize = 22.sp, color = Muted, modifier = Modifier.padding(bottom = 6.dp))
@@ -113,11 +121,12 @@ fun ThingsScreen(
         }
         FloatingActionButton(
             onClick = onAdd,
+            shape = CircleShape,
             containerColor = Ink,
             contentColor = Color.White,
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
+            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp).size(60.dp),
         ) {
-            Text("+", fontSize = 28.sp)
+            Icon(PlusIcon, "Add item", modifier = Modifier.size(26.dp))
         }
     }
 }
