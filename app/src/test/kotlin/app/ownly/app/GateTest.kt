@@ -12,22 +12,38 @@ class GateTest {
 
     @Test
     fun neverLocksWhenTurnedOff() {
-        assertThat("The lock hid the screen while it was turned off", Gate(false, Random.nextBoolean()).shut().locked(), equalTo(false))
+        assertThat(
+            "The lock hid the screen while it was turned off",
+            Gate(false, Random.nextBoolean()).shut().locked(),
+            equalTo(false),
+        )
     }
 
     @Test
     fun locksWhenTheAppLeavesTheScreen() {
-        assertThat("The lock let the screen show after the app went to the background", Gate(true, true).shut().locked(), equalTo(true))
+        assertThat(
+            "The lock let the screen show after the app went to the background",
+            Gate(true, true).shut().locked(),
+            equalTo(true),
+        )
     }
 
     @Test
     fun opensOnceTheOwnerIsLetIn() {
-        assertThat("The lock stayed shut after the owner was let in", Gate(true, false).opened().locked(), equalTo(false))
+        assertThat(
+            "The lock stayed shut after the owner was let in",
+            Gate(true, false).opened().locked(),
+            equalTo(false),
+        )
     }
 
     @Test
     fun staysOpenWhenTurnedOnDuringUse() {
-        assertThat("Turning the lock on hid the screen right away", Gate(false, true).switched(true).locked(), equalTo(false))
+        assertThat(
+            "Turning the lock on hid the screen right away",
+            Gate(false, true).switched(true).locked(),
+            equalTo(false),
+        )
     }
 
     @Test
