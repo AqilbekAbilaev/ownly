@@ -52,6 +52,7 @@ class Unloaded : Inventory {
     override fun count(): Int = 0
     override fun count(kind: Kind): Int = 0
     override fun owned(query: Query): List<Thing> = emptyList()
+    override fun due(query: Query): List<Thing> = emptyList()
     override fun gone(): List<Thing> = emptyList()
     override fun places(): List<String> = emptyList()
     override fun thing(tag: String): Thing = throw NoSuchElementException("Inventory is still loading")

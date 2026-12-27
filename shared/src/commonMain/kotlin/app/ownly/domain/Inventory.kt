@@ -11,6 +11,7 @@ interface Inventory {
     fun count(): Int
     fun count(kind: Kind): Int
     fun owned(query: Query): List<Thing>
+    fun due(query: Query): List<Thing>
     fun gone(): List<Thing>
     fun places(): List<String>
     fun thing(tag: String): Thing
@@ -62,6 +63,7 @@ class Possessions(
     override fun count(): Int = things.count { it.owned() }
     override fun count(kind: Kind): Int = things.count { it.owned() && it.under(kind) }
     override fun owned(query: Query): List<Thing> = things.reversed().filter { it.owned() && query.admits(it) }
+    override fun due(query: Query): List<Thing> = owned(query).sortedBy { it.reviewed() }
     override fun gone(): List<Thing> = journal.reversed().distinct()
         .map { tag -> things.first { it.tagged(tag) } }
         .filter { !it.owned() }
