@@ -32,6 +32,7 @@ class Session(
     fun decide(tag: String, verdict: Verdict) = change { it.decided(tag, verdict) }
     fun revise(tag: String, description: Description, spot: Spot) = change { it.revised(tag, description, spot) }
     fun undo() = change { it.undone() }
+    fun recategorise(from: Kind, to: Kind) = change { it.recategorised(from, to) }
     private fun change(step: (Inventory) -> Inventory) {
         scope.launch(dispatcher) {
             runCatching { step(state.value) }

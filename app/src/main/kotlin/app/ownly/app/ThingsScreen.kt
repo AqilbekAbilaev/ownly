@@ -34,19 +34,32 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.ownly.domain.AtPlace
 import app.ownly.domain.Both
 import app.ownly.domain.Category
 import app.ownly.domain.Everything
 import app.ownly.domain.InCategory
 import app.ownly.domain.Inventory
 import app.ownly.domain.Mentioning
+import app.ownly.domain.Place
 
 @Composable
-fun ThingsScreen(inventory: Inventory, album: Album, onAdd: () -> Unit, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+fun ThingsScreen(
+    inventory: Inventory,
+    album: Album,
+    names: List<String>,
+    onAdd: () -> Unit,
+    onOpen: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     var search by remember { mutableStateOf("") }
     var chosen by remember { mutableStateOf("") }
+    var spot by remember { mutableStateOf("") }
     val query = Both(
-        if (chosen.isEmpty()) Everything() else InCategory(Category(chosen)),
+        Both(
+            if (chosen.isEmpty()) Everything() else InCategory(Category(chosen)),
+            if (spot.isEmpty()) Everything() else AtPlace(Place(spot)),
+        ),
         if (search.isBlank()) Everything() else Mentioning(search),
     )
     Box(modifier.fillMaxSize()) {
@@ -68,8 +81,15 @@ fun ThingsScreen(inventory: Inventory, album: Album, onAdd: () -> Unit, onOpen: 
                 item {
                     Chip("All ${inventory.count()}", chosen.isEmpty()) { chosen = "" }
                 }
-                items(Starting.filter { inventory.count(Category(it)) > 0 }) { name ->
+                items(names.filter { inventory.count(Category(it)) > 0 }) { name ->
                     Chip("$name ${inventory.count(Category(name))}", chosen == name) { chosen = if (chosen == name) "" else name }
+                }
+            }
+            if (inventory.places().isNotEmpty()) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 12.dp)) {
+                    items(inventory.places()) { name ->
+                        Chip("At $name", spot == name) { spot = if (spot == name) "" else name }
+                    }
                 }
             }
             val things = inventory.owned(query)

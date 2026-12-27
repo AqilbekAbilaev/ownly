@@ -47,6 +47,7 @@ import app.ownly.domain.Verdict
 fun ReviewScreen(
     inventory: Inventory,
     album: Album,
+    names: List<String>,
     onDecide: (String, Verdict) -> Unit,
     onUndo: () -> Unit,
     modifier: Modifier = Modifier,
@@ -55,7 +56,7 @@ fun ReviewScreen(
     var queue by remember { mutableStateOf(emptyList<String>()) }
     var done by remember { mutableStateOf(emptyList<String>()) }
     var selling by remember { mutableStateOf(false) }
-    val sets = listOf("All") + Starting.filter { inventory.count(Category(it)) > 0 } + inventory.places().map { "At $it" }
+    val sets = listOf("All") + names.filter { inventory.count(Category(it)) > 0 } + inventory.places().map { "At $it" }
     fun query(name: String): Query = when {
         name == "All" -> Everything()
         name.startsWith("At ") -> AtPlace(Place(name.removePrefix("At ")))
