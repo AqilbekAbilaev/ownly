@@ -30,6 +30,7 @@ class Session(
     fun problem(): StateFlow<String> = trouble
     fun add(description: Description, spot: Spot) = change { it.with(description, spot) }
     fun decide(tag: String, verdict: Verdict) = change { it.decided(tag, verdict) }
+    fun revise(tag: String, description: Description, spot: Spot) = change { it.revised(tag, description, spot) }
     fun undo() = change { it.undone() }
     private fun change(step: (Inventory) -> Inventory) {
         scope.launch(dispatcher) {

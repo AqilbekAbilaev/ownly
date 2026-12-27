@@ -66,13 +66,35 @@ class MainActivity : ComponentActivity() {
 fun Ownly(session: Session) {
     val inventory by session.inventory().collectAsStateWithLifecycle()
     val problem by session.problem().collectAsStateWithLifecycle()
-    var adding by remember { mutableStateOf(false) }
+    var route by remember { mutableStateOf("things") }
+    var tag by remember { mutableStateOf("") }
     Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-        if (adding) {
-            BackHandler { adding = false }
-            AddScreen(inventory.places(), { label, spot -> session.add(label, spot) }, { adding = false })
-        } else {
-            ThingsScreen(inventory, onAdd = { adding = true }, onOpen = {})
+        when (route) {
+            "add" -> {
+                BackHandler { route = "things" }
+                AddScreen("New item", Face(), true, inventory.places(), { label, spot -> session.add(label, spot) }, { route = "things" })
+            }
+            "detail" -> {
+                BackHandler { route = "things" }
+                DetailScreen(
+                    inventory.thing(tag).print(Face()),
+                    onBack = { route = "things" },
+                    onEdit = { route = "edit" },
+                    onLetGo = { verdict -> session.decide(tag, verdict); route = "things" },
+                )
+            }
+            "edit" -> {
+                BackHandler { route = "detail" }
+                AddScreen(
+                    "Edit item",
+                    inventory.thing(tag).print(Face()),
+                    false,
+                    inventory.places(),
+                    { label, spot -> session.revise(tag, label, spot) },
+                    { route = "detail" },
+                )
+            }
+            else -> ThingsScreen(inventory, onAdd = { route = "add" }, onOpen = { tag = it; route = "detail" })
         }
         if (problem.isNotEmpty()) {
             Text(

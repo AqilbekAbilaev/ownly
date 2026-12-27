@@ -38,17 +38,25 @@ import app.ownly.domain.Spot
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AddScreen(places: List<String>, onSave: (Label, Spot) -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    var name by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf(Starting.first()) }
-    var place by remember { mutableStateOf("") }
-    var notes by remember { mutableStateOf("") }
+fun AddScreen(
+    title: String,
+    start: Face,
+    again: Boolean,
+    places: List<String>,
+    onSave: (Label, Spot) -> Unit,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var name by remember { mutableStateOf(start.text("name")) }
+    var category by remember { mutableStateOf(start.text("category").ifEmpty { Starting.first() }) }
+    var place by remember { mutableStateOf(start.text("place")) }
+    var notes by remember { mutableStateOf(start.text("notes")) }
     var today by remember { mutableIntStateOf(0) }
     fun save() = onSave(Label(name, Category(category), notes), if (place.isBlank()) Nowhere() else Place(place))
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = onClose) { Text("Cancel", color = Muted) }
-            Text("New item", fontWeight = FontWeight.SemiBold, fontSize = 17.sp, modifier = Modifier.weight(1f).padding(start = 40.dp))
+            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 17.sp, modifier = Modifier.weight(1f).padding(start = 40.dp))
             Text(if (today > 0) "$today added" else "", color = Muted, fontSize = 13.sp)
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -62,7 +70,7 @@ fun AddScreen(places: List<String>, onSave: (Label, Spot) -> Unit, onClose: () -
             )
             Text("Category", color = Muted, fontSize = 13.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Starting.forEach { option -> Chip(option, category == option) { category = option } }
+                (Starting + listOf(category).filter { it !in Starting }).forEach { option -> Chip(option, category == option) { category = option } }
             }
             OutlinedTextField(
                 value = place,
@@ -91,13 +99,15 @@ fun AddScreen(places: List<String>, onSave: (Label, Spot) -> Unit, onClose: () -
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.weight(1f).height(54.dp),
             ) { Text("Save", color = Ink, fontWeight = FontWeight.SemiBold) }
-            Button(
-                onClick = { save(); name = ""; notes = ""; today += 1 },
-                enabled = name.isNotBlank(),
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
-                modifier = Modifier.weight(1f).height(54.dp),
-            ) { Text("Save and add next", fontWeight = FontWeight.SemiBold) }
+            if (again) {
+                Button(
+                    onClick = { save(); name = ""; notes = ""; today += 1 },
+                    enabled = name.isNotBlank(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
+                    modifier = Modifier.weight(1f).height(54.dp),
+                ) { Text("Save and add next", fontWeight = FontWeight.SemiBold) }
+            }
         }
     }
 }
