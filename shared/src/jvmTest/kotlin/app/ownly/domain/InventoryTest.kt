@@ -299,4 +299,65 @@ class InventoryTest {
             equalTo(name),
         )
     }
+
+    @Test
+    fun putsThingsNeverReviewedFirstInTheReviewQueue() {
+        val fresh = "ƒresh-${UUID.randomUUID()}"
+        val seen = "šeen-${UUID.randomUUID()}"
+        assertThat(
+            "Review queue did not start with the thing never reviewed",
+            Possessions(FakeClock(Random.nextLong()), FakeIds(seen, fresh))
+                .with(Label("Seen ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+                .with(Label("Fresh ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+                .decided(seen, Keep())
+                .due(Everything())
+                .map { it.tagged(fresh) },
+            contains(true, false),
+        )
+    }
+
+    @Test
+    fun putsTheLongestUnreviewedThingFirstAmongReviewedOnes() {
+        val old = "ŏld-${UUID.randomUUID()}"
+        val recent = "ŕecent-${UUID.randomUUID()}"
+        val moment = Random.nextLong(0, 1_000_000)
+        assertThat(
+            "Review queue did not start with the thing reviewed longest ago",
+            Possessions(
+                listOf(
+                    Belonging(
+                        recent,
+                        Label("Recent ${Random.nextInt()}", Category("Other"), ""),
+                        Nowhere(),
+                        Story(Added(moment)).with(Kept(moment + 9)),
+                    ),
+                    Belonging(
+                        old,
+                        Label("Old ${Random.nextInt()}", Category("Other"), ""),
+                        Nowhere(),
+                        Story(Added(moment)).with(Kept(moment + 1)),
+                    ),
+                ),
+                emptyList(),
+                FakeClock(Random.nextLong()),
+                FakeIds("x${Random.nextInt()}"),
+            )
+                .due(Everything())
+                .map { it.tagged(old) },
+            contains(true, false),
+        )
+    }
+
+    @Test
+    fun leavesThingsOutsideTheQueryOutOfTheReviewQueue() {
+        assertThat(
+            "Review queue held a thing from another category",
+            Possessions(FakeClock(Random.nextLong()), FakeIds("a${Random.nextInt()}", "b${Random.nextInt()}"))
+                .with(Label("Shirt ${Random.nextInt()}", Category("Clothes"), ""), Nowhere())
+                .with(Label("Pan ${Random.nextInt()}", Category("Kitchen"), ""), Nowhere())
+                .due(InCategory(Category("Kitchen")))
+                .size,
+            equalTo(1),
+        )
+    }
 }

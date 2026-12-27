@@ -8,6 +8,7 @@ interface History {
     fun with(event: Event): History
     fun undone(): History
     fun over(): Boolean
+    fun reviewed(): Long
 }
 
 /**
@@ -16,6 +17,7 @@ interface History {
 interface Event {
     fun <C : Card<C>> print(card: C): C
     fun final(): Boolean
+    fun reviewed(before: Long): Long
 }
 
 /**
@@ -37,6 +39,7 @@ class Story(private val events: List<Event>) : History {
         return Story(events.dropLast(1))
     }
     override fun over(): Boolean = events.last().final()
+    override fun reviewed(): Long = events.fold(Long.MIN_VALUE) { moment, event -> event.reviewed(moment) }
 }
 
 /**
@@ -45,6 +48,7 @@ class Story(private val events: List<Event>) : History {
 class Added(private val moment: Long) : Event {
     override fun <C : Card<C>> print(card: C): C = card.with("added", moment.toString()).with("status", "owned")
     override fun final(): Boolean = false
+    override fun reviewed(before: Long): Long = before
 }
 
 /**
@@ -53,6 +57,7 @@ class Added(private val moment: Long) : Event {
 class Kept(private val moment: Long) : Event {
     override fun <C : Card<C>> print(card: C): C = card.with("reviewed", moment.toString())
     override fun final(): Boolean = false
+    override fun reviewed(before: Long): Long = moment
 }
 
 /**
@@ -64,6 +69,7 @@ class Farewell(private val moment: Long, private val status: String) : Event {
         .with("gone", moment.toString())
         .with("status", status)
     override fun final(): Boolean = true
+    override fun reviewed(before: Long): Long = moment
 }
 
 /**
@@ -77,6 +83,7 @@ class Donated(moment: Long) : Event by Farewell(moment, "donated")
 class Sold(private val moment: Long, private val price: Price) : Event {
     override fun <C : Card<C>> print(card: C): C = price.print(Farewell(moment, "sold").print(card))
     override fun final(): Boolean = true
+    override fun reviewed(before: Long): Long = moment
 }
 
 /**

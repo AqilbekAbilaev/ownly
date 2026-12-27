@@ -38,6 +38,7 @@ class Stored(private val origin: Inventory, private val ledger: Ledger) : Invent
     override fun count(): Int = origin.count()
     override fun count(kind: Kind): Int = origin.count(kind)
     override fun owned(query: Query): List<Thing> = origin.owned(query)
+    override fun due(query: Query): List<Thing> = origin.due(query)
     override fun gone(): List<Thing> = origin.gone()
     override fun places(): List<String> = origin.places()
     override fun thing(tag: String): Thing = origin.thing(tag)
