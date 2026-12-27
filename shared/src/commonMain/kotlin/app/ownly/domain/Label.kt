@@ -20,11 +20,17 @@ interface Kind {
 }
 
 /**
- * The name, category and notes of one thing, as the owner wrote them.
+ * The name, category, notes and photo of one thing, as the owner gave them.
  */
-class Label(private val name: String, private val category: Kind, private val notes: String) : Description {
-    override fun <C : Card<C>> print(card: C): C = category.print(
-        card.with("name", name.trim()).with("notes", notes.trim()),
+class Label(
+    private val name: String,
+    private val category: Kind,
+    private val notes: String,
+    private val picture: Picture,
+) : Description {
+    constructor(name: String, category: Kind, notes: String) : this(name, category, notes, NoPhoto())
+    override fun <C : Card<C>> print(card: C): C = picture.print(
+        category.print(card.with("name", name.trim()).with("notes", notes.trim())),
     )
     override fun blank(): Boolean = name.isBlank()
     override fun mentions(text: String): Boolean =
@@ -39,4 +45,25 @@ class Category(private val name: String) : Kind {
     override fun <C : Card<C>> print(card: C): C = card.with("category", name)
     override fun covers(other: Kind): Boolean = other.has(name)
     override fun has(text: String): Boolean = name == text
+}
+
+/**
+ * What a thing looks like, if the owner took a photo of it.
+ */
+interface Picture {
+    fun <C : Card<C>> print(card: C): C
+}
+
+/**
+ * A photo kept in the app's own storage, named by its path.
+ */
+class Photo(private val path: String) : Picture {
+    override fun <C : Card<C>> print(card: C): C = card.with("photo", path)
+}
+
+/**
+ * The absence of a photo, for things nobody photographed.
+ */
+class NoPhoto : Picture {
+    override fun <C : Card<C>> print(card: C): C = card
 }

@@ -166,7 +166,7 @@ class RoomLedgerTest {
         runBlocking {
             withTimeout(5.seconds) {
                 vault.open().events().insert(
-                    EventRow(0, "ø-${UUID.randomUUID()}", "donated", Random.nextLong(), null, null, null, null, null),
+                    EventRow(0, "ø-${UUID.randomUUID()}", "donated", Random.nextLong(), null, null, null, null, null, null),
                 )
             }
         }
