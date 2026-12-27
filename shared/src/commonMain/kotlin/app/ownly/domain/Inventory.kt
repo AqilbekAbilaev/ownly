@@ -16,6 +16,8 @@ interface Inventory {
     fun places(): List<String>
     fun thing(tag: String): Thing
     fun latest(): Thing
+    fun counts(moments: List<Long>): List<Int>
+    fun began(): Long
 }
 
 /**
@@ -73,4 +75,7 @@ class Possessions(
     override fun thing(tag: String): Thing = things.firstOrNull { it.tagged(tag) }
         ?: throw NoSuchElementException("Inventory holds no thing tagged $tag")
     override fun latest(): Thing = things.lastOrNull() ?: throw NoSuchElementException("Inventory holds no things yet")
+    override fun counts(moments: List<Long>): List<Int> = moments.map { moment -> things.count { it.held(moment) } }
+    override fun began(): Long = things.minOfOrNull { it.began() }
+        ?: throw NoSuchElementException("Inventory holds no things yet")
 }

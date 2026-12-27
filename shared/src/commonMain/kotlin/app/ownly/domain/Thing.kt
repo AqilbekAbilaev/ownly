@@ -7,6 +7,8 @@ interface Thing {
     fun <C : Card<C>> print(card: C): C
     fun owned(): Boolean
     fun reviewed(): Long
+    fun held(moment: Long): Boolean
+    fun began(): Long
     fun tagged(text: String): Boolean
     fun decided(event: Event): Thing
     fun revised(description: Description, place: Spot): Thing
@@ -29,6 +31,8 @@ class Belonging(
     override fun <C : Card<C>> print(card: C): C = story.print(spot.print(label.print(card.with("tag", tag))))
     override fun owned(): Boolean = !story.over()
     override fun reviewed(): Long = story.reviewed()
+    override fun held(moment: Long): Boolean = story.held(moment)
+    override fun began(): Long = story.began()
     override fun tagged(text: String): Boolean = tag == text
     override fun decided(event: Event): Thing {
         check(!story.over()) { "Thing $tag cannot change after it was let go" }
