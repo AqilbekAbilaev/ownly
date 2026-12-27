@@ -166,7 +166,18 @@ class RoomLedgerTest {
         runBlocking {
             withTimeout(5.seconds) {
                 vault.open().events().insert(
-                    EventRow(0, "ø-${UUID.randomUUID()}", "donated", Random.nextLong(), null, null, null, null, null, null),
+                    EventRow(
+                        0,
+                        "ø-${UUID.randomUUID()}",
+                        "donated",
+                        Random.nextLong(),
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                    ),
                 )
             }
         }
@@ -246,6 +257,90 @@ class RoomLedgerTest {
                 .print(FakeCard())
                 .text("photo"),
             equalTo(path),
+        )
+    }
+
+    @Test
+    fun restoresADumpIntoAnEmptyDatabase() {
+        val source = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "ď-${UUID.randomUUID()}"
+        Stored(
+            Possessions(FakeClock(Random.nextLong()), FakeIds(tag, "b${Random.nextInt()}")),
+            RoomLedger(source.open()),
+        )
+            .with(Label("Lamp ${Random.nextInt()}", Category("Furniture"), ""), Place("Desk"))
+            .with(Label("Rug ${Random.nextInt()}", Category("Furniture"), ""), Nowhere())
+            .decided(tag, Donate())
+        val target = FileVault(createTempDirectory().resolve("ownly.db"))
+        RoomLedger(target.open()).restore(RoomLedger(source.open()).dump())
+        assertThat(
+            "The restored database did not hold the same owned things",
+            RoomLedger(target.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .count(),
+            equalTo(1),
+        )
+    }
+
+    @Test
+    fun keepsAwkwardTextThroughADump() {
+        val source = FileVault(createTempDirectory().resolve("ownly.db"))
+        val name = "Ŝcarf, \"red\"\nwool ${UUID.randomUUID()}"
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds("t${Random.nextInt()}")), RoomLedger(source.open()))
+            .with(Label(name, Category("Clothes"), "a,b;\"c\""), Nowhere())
+        val target = FileVault(createTempDirectory().resolve("ownly.db"))
+        RoomLedger(target.open()).restore(RoomLedger(source.open()).dump())
+        assertThat(
+            "Text with commas, quotes or line breaks did not survive a dump",
+            RoomLedger(target.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .owned(Everything())
+                .map { it.print(FakeCard()).text("name") },
+            contains(name.trim()),
+        )
+    }
+
+    @Test
+    fun replacesWhatWasThereOnRestore() {
+        val empty = FileVault(createTempDirectory().resolve("ownly.db"))
+        val target = FileVault(createTempDirectory().resolve("ownly.db"))
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds("o${Random.nextInt()}")), RoomLedger(target.open()))
+            .with(Label("Old ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+        RoomLedger(target.open()).restore(RoomLedger(empty.open()).dump())
+        assertThat(
+            "Restore kept things that were not in the dump",
+            RoomLedger(target.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .count(),
+            equalTo(0),
+        )
+    }
+
+    @Test
+    fun rejectsTextThatIsNotADump() {
+        assertFailsWith<IllegalArgumentException>("Restore accepted text that is not a dump") {
+            RoomLedger(FileVault(createTempDirectory().resolve("ownly.db")).open())
+                .restore("ňot a dump ${UUID.randomUUID()}")
+        }
+    }
+
+    @Test
+    fun keepsTheOldDataWhenARestoreFails() {
+        val target = FileVault(createTempDirectory().resolve("ownly.db"))
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds("k${Random.nextInt()}")), RoomLedger(target.open()))
+            .with(Label("Kept ${Random.nextInt()}", Category("Other"), ""), Nowhere())
+        runCatching {
+            RoomLedger(target.open()).restore(
+                "tag,kind,moment,name,category,notes,place,amount,photo\n" +
+                    "broken-${UUID.randomUUID()},added,ňot-a-number,,,,,,\n",
+            )
+        }
+        assertThat(
+            "A failed restore wiped the old data",
+            RoomLedger(target.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .count(),
+            equalTo(1),
         )
     }
 }
