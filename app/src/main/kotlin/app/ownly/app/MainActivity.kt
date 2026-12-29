@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -190,6 +191,7 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
     var route by rememberSaveable { mutableStateOf("things") }
     var tab by rememberSaveable { mutableStateOf("things") }
     var tag by rememberSaveable { mutableStateOf("") }
+    var visit by rememberSaveable { mutableStateOf(0) }
     var catalog by remember(inventory) { mutableStateOf(settings.catalog()) }
     var trouble by remember { mutableStateOf("") }
     val empty = inventory.count() == 0 && inventory.gone().isEmpty()
@@ -202,6 +204,7 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
     }
     fun open(next: String) {
         if (next in Tabs) tab = next
+        if (next == "add" || next == "edit") visit++
         route = next
     }
     Box(Modifier.fillMaxSize()) {
@@ -215,7 +218,9 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
                 when (shown) {
                     "add" -> {
                         BackHandler { open("things") }
-                        AddScreen("New item", Face(), album, catalog.names(), true, inventory.places(), today, { label, spot -> if (route == "add") session.add(label, spot) }, { open("things") })
+                        key(visit) {
+                            AddScreen("New item", Face(), album, catalog.names(), true, inventory.places(), today, { label, spot -> if (route == "add") session.add(label, spot) }, { open("things") })
+                        }
                     }
                     "detail" -> {
                         BackHandler { open("things") }
@@ -233,17 +238,19 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
                     "edit" -> {
                         BackHandler { open("detail") }
                         if (!empty) {
-                            AddScreen(
-                                "Edit item",
-                                inventory.thing(tag).print(Face()),
-                                album,
-                                catalog.names(),
-                                false,
-                                inventory.places(),
-                                today,
-                                { label, spot -> if (route == "edit") session.revise(tag, label, spot) },
-                                { open("detail") },
-                            )
+                            key(visit) {
+                                AddScreen(
+                                    "Edit item",
+                                    inventory.thing(tag).print(Face()),
+                                    album,
+                                    catalog.names(),
+                                    false,
+                                    inventory.places(),
+                                    today,
+                                    { label, spot -> if (route == "edit") session.revise(tag, label, spot) },
+                                    { open("detail") },
+                                )
+                            }
                         }
                     }
                     "settings" -> {
