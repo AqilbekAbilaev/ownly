@@ -8,12 +8,14 @@ interface Catalog {
     fun renamed(from: String, to: String): Catalog
     fun without(name: String): Catalog
     fun names(): List<String>
+    fun text(): String
 }
 
 /**
- * A catalog kept as an ordered list of category names.
+ * A catalog kept as an ordered list of category names, written as text with one name per line.
  */
 class Categories(private val list: List<String>) : Catalog {
+    constructor(text: String) : this(text.lines().filter { it.isNotBlank() && it != "Other" } + "Other")
     override fun with(name: String): Catalog {
         require(name.isNotBlank()) { "Catalog cannot hold a blank category" }
         require(list.none { it.equals(name.trim(), ignoreCase = true) }) { "Catalog already holds ${name.trim()}" }
@@ -32,4 +34,5 @@ class Categories(private val list: List<String>) : Catalog {
         return Categories(list.filter { it != name })
     }
     override fun names(): List<String> = list
+    override fun text(): String = list.joinToString("\n")
 }

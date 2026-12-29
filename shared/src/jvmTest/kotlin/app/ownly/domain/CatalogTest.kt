@@ -24,6 +24,26 @@ class CatalogTest {
     }
 
     @Test
+    fun readsItselfBackFromText() {
+        val name = "Gården ${UUID.randomUUID()}"
+        assertThat(
+            "Catalog did not come back from its own text",
+            Categories(Categories(listOf("Tools", name, "Other")).text()).names(),
+            contains("Tools", name, "Other"),
+        )
+    }
+
+    @Test
+    fun endsWithOtherWhenTheTextLeavesItOut() {
+        val name = "Pläntš ${UUID.randomUUID()}"
+        assertThat(
+            "Catalog read from text did not end with Other",
+            Categories("\r\n$name\r\n\n").names(),
+            contains(name, "Other"),
+        )
+    }
+
+    @Test
     fun rejectsARepeatedNameIgnoringCase() {
         assertFailsWith<IllegalArgumentException>("Catalog accepted a category it already has") {
             Categories(listOf("Bööks", "Other")).with("  bÖÖKS ")

@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.room3.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import app.ownly.domain.Categories
 import app.ownly.domain.Category
 import app.ownly.domain.Catalog
 import app.ownly.domain.Clock
@@ -91,18 +92,30 @@ class MainActivity : FragmentActivity() {
         val session = Session(lifecycleScope, Dispatchers.IO.limitedParallelism(1)) {
             Stored(ledger.inventory(SystemClock(), RandomIds()), ledger)
         }
-        val parcel = Parcel(applicationContext)
+        val parcel = Parcel(filesDir)
+        val settings = Settings(applicationContext)
         val keeper = Keeper(
-            export = { uri -> session.backup { parcel.write(uri, ledger.dump()) } },
+            export = { uri ->
+                session.backup {
+                    val texts = mapOf("events.csv" to ledger.dump(), "categories.txt" to settings.catalog().text())
+                    parcel.write(
+                        checkNotNull(contentResolver.openOutputStream(uri)) { "Export could not open $uri for writing" },
+                        texts,
+                    )
+                }
+            },
             import = { uri ->
                 session.reload {
-                    ledger.restore(parcel.read(uri))
+                    val texts = parcel.read(
+                        checkNotNull(contentResolver.openInputStream(uri)) { "Import could not open $uri for reading" },
+                    )
+                    ledger.restore(texts.getValue("events.csv"))
+                    texts["categories.txt"]?.let { settings.save(Categories(it)) }
                     Stored(ledger.inventory(SystemClock(), RandomIds()), ledger)
                 }
             },
         )
         val album = Album(applicationContext)
-        val settings = Settings(applicationContext)
         gate = Gate(settings.locked(), state?.getBoolean("open") == true || !settings.locked())
         setContent {
             OwnlyTheme {
@@ -172,7 +185,7 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
     var route by remember { mutableStateOf("things") }
     var tab by remember { mutableStateOf("things") }
     var tag by remember { mutableStateOf("") }
-    var catalog by remember { mutableStateOf(settings.catalog()) }
+    var catalog by remember(inventory) { mutableStateOf(settings.catalog()) }
     var trouble by remember { mutableStateOf("") }
     val today = remember(inventory) {
         val midnight = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
