@@ -141,7 +141,7 @@ class MainActivity : FragmentActivity() {
     }
     override fun onSaveInstanceState(state: Bundle) {
         super.onSaveInstanceState(state)
-        state.putBoolean("open", !gate.locked())
+        state.putBoolean("open", isChangingConfigurations && !gate.locked())
     }
     private fun ready(): Boolean = BiometricManager.from(this).canAuthenticate(KEYS) == BiometricManager.BIOMETRIC_SUCCESS
     private fun toggle(settings: Settings, on: Boolean) {
