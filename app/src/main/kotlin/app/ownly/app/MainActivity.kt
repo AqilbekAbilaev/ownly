@@ -99,9 +99,10 @@ class MainActivity : FragmentActivity() {
         val keeper = Keeper(
             export = { uri ->
                 session.backup {
+                    val texts = mapOf("events.csv" to ledger.dump(), "categories.txt" to settings.catalog().text())
                     parcel.write(
                         checkNotNull(contentResolver.openOutputStream(uri)) { "Export could not open $uri for writing" },
-                        mapOf("events.csv" to ledger.dump(), "categories.txt" to settings.catalog().text()),
+                        texts,
                     )
                 }
             },
