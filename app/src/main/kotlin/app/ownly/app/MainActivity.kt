@@ -48,8 +48,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -119,11 +122,14 @@ class MainActivity : FragmentActivity() {
         gate = Gate(settings.locked(), state?.getBoolean("open") == true || !settings.locked())
         setContent {
             OwnlyTheme {
+                val holder = rememberSaveableStateHolder()
                 Surface(Modifier.fillMaxSize()) {
                     if (gate.locked()) {
                         LockScreen { unlock() }
                     } else {
-                        Ownly(session, album, settings, keeper, gate.on()) { on -> toggle(settings, on) }
+                        holder.SaveableStateProvider("ownly") {
+                            Ownly(session, album, settings, keeper, gate.on()) { on -> toggle(settings, on) }
+                        }
                     }
                 }
             }
@@ -182,11 +188,13 @@ private val Tabs = listOf("things", "review", "progress")
 fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, locking: Boolean, onLock: (Boolean) -> Unit) {
     val inventory by session.inventory().collectAsStateWithLifecycle()
     val problem by session.problem().collectAsStateWithLifecycle()
-    var route by remember { mutableStateOf("things") }
-    var tab by remember { mutableStateOf("things") }
-    var tag by remember { mutableStateOf("") }
+    var route by rememberSaveable { mutableStateOf("things") }
+    var tab by rememberSaveable { mutableStateOf("things") }
+    var tag by rememberSaveable { mutableStateOf("") }
+    var visit by rememberSaveable { mutableStateOf(0) }
     var catalog by remember(inventory) { mutableStateOf(settings.catalog()) }
     var trouble by remember { mutableStateOf("") }
+    val empty = inventory.count() == 0 && inventory.gone().isEmpty()
     val today = remember(inventory) {
         val midnight = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
         inventory.owned(Everything()).count { it.began() >= midnight }
@@ -196,6 +204,7 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
     }
     fun open(next: String) {
         if (next in Tabs) tab = next
+        if (next == "add" || next == "edit") visit++
         route = next
     }
     Box(Modifier.fillMaxSize()) {
@@ -209,32 +218,40 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
                 when (shown) {
                     "add" -> {
                         BackHandler { open("things") }
-                        AddScreen("New item", Face(), album, catalog.names(), true, inventory.places(), today, { label, spot -> if (route == "add") session.add(label, spot) }, { open("things") })
+                        key(visit) {
+                            AddScreen("New item", Face(), album, catalog.names(), true, inventory.places(), today, { label, spot -> if (route == "add") session.add(label, spot) }, { open("things") })
+                        }
                     }
                     "detail" -> {
                         BackHandler { open("things") }
-                        DetailScreen(
-                            inventory.thing(tag).print(Face()),
-                            inventory.thing(tag).chapters(Face()),
-                            album,
-                            onBack = { open("things") },
-                            onEdit = { open("edit") },
-                            onLetGo = { verdict -> if (route == "detail") session.decide(tag, verdict); open("things") },
-                        )
+                        if (!empty) {
+                            DetailScreen(
+                                inventory.thing(tag).print(Face()),
+                                inventory.thing(tag).chapters(Face()),
+                                album,
+                                onBack = { open("things") },
+                                onEdit = { open("edit") },
+                                onLetGo = { verdict -> if (route == "detail") session.decide(tag, verdict); open("things") },
+                            )
+                        }
                     }
                     "edit" -> {
                         BackHandler { open("detail") }
-                        AddScreen(
-                            "Edit item",
-                            inventory.thing(tag).print(Face()),
-                            album,
-                            catalog.names(),
-                            false,
-                            inventory.places(),
-                            today,
-                            { label, spot -> if (route == "edit") session.revise(tag, label, spot) },
-                            { open("detail") },
-                        )
+                        if (!empty) {
+                            key(visit) {
+                                AddScreen(
+                                    "Edit item",
+                                    inventory.thing(tag).print(Face()),
+                                    album,
+                                    catalog.names(),
+                                    false,
+                                    inventory.places(),
+                                    today,
+                                    { label, spot -> if (route == "edit") session.revise(tag, label, spot) },
+                                    { open("detail") },
+                                )
+                            }
+                        }
                     }
                     "settings" -> {
                         BackHandler { open("things") }

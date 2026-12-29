@@ -29,15 +29,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -69,29 +68,31 @@ fun AddScreen(
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var name by remember { mutableStateOf(start.text("name")) }
-    var category by remember { mutableStateOf(start.text("category").ifEmpty { names.first() }) }
-    var place by remember { mutableStateOf(start.text("place")) }
-    var notes by remember { mutableStateOf(start.text("notes")) }
-    var photo by remember { mutableStateOf(start.text("photo")) }
-    var drafts by remember { mutableStateOf(emptyList<String>()) }
-    var busy by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    fun keep(uris: List<Uri>, then: (List<String>) -> Unit) {
-        busy = true
-        scope.launch {
-            then(withContext(Dispatchers.IO) { uris.map { album.keep(it) } })
-            busy = false
+    var name by rememberSaveable { mutableStateOf(start.text("name")) }
+    var category by rememberSaveable { mutableStateOf(start.text("category").ifEmpty { names.first() }) }
+    var place by rememberSaveable { mutableStateOf(start.text("place")) }
+    var notes by rememberSaveable { mutableStateOf(start.text("notes")) }
+    var photo by rememberSaveable { mutableStateOf(start.text("photo")) }
+    var drafts by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var fresh by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val waiting = fresh
+    val busy = waiting.isNotEmpty()
+    LaunchedEffect(waiting) {
+        if (waiting.isNotEmpty()) {
+            val kept = withContext(Dispatchers.IO) { waiting.map { album.keep(Uri.parse(it)) } }
+            photo = kept.first()
+            drafts = kept.drop(1) + drafts
+            fresh = emptyList()
         }
     }
     val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
-        if (taken) keep(listOf(album.shot())) { photo = it.first() }
+        if (taken) fresh = listOf(album.shot().toString())
     }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let { keep(listOf(it)) { kept -> photo = kept.first() } }
+        uri?.let { fresh = listOf(it.toString()) }
     }
     val many = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
-        if (uris.isNotEmpty()) keep(uris) { kept -> photo = kept.first(); drafts = kept.drop(1) }
+        fresh = uris.map { it.toString() }
     }
     val changed = listOf("name" to name, "category" to category, "place" to place, "notes" to notes, "photo" to photo)
         .any { (key, text) -> start.text(key) != text }
