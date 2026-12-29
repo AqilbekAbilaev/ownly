@@ -33,6 +33,7 @@ val ReviewIcon = line("M8 3h8a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a3
 val ProgressIcon = line("M4 6l6 6 4-3 6 8")
 val SlidersIcon = line("M4 7h9 M17 7h3 M15 5v4 M4 17h3 M11 17h9 M9 15v4")
 val PlusIcon = line("M12 5v14 M5 12h14", 2.2f)
+val CloseIcon = line("M6 6l12 12 M18 6L6 18", 2.4f)
 val BackIcon = line("M15 5l-7 7 7 7", 2.2f)
 val DownIcon = line("M6 9l6 6 6-6")
 val SearchIcon = line("M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0z M20 20l-4-4")

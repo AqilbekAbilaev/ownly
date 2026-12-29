@@ -21,7 +21,7 @@ interface Kind {
 }
 
 /**
- * The name, category, notes and photo of one thing, as the owner gave them.
+ * The name, category, notes and photos of one thing, as the owner gave them.
  */
 class Label(
     private val name: String,
@@ -50,17 +50,18 @@ class Category(private val name: String) : Kind {
 }
 
 /**
- * What a thing looks like, if the owner took a photo of it.
+ * What a thing looks like, if the owner took any photos of it.
  */
 interface Picture {
     fun <C : Card<C>> print(card: C): C
 }
 
 /**
- * A photo kept in the app's own storage, named by its path.
+ * Photos kept in the app's own storage, named by their paths, with the main one first.
  */
-class Photo(private val path: String) : Picture {
-    override fun <C : Card<C>> print(card: C): C = card.with("photo", path)
+class Photos(private val paths: List<String>) : Picture {
+    constructor(text: String) : this(text.lines().filter { it.isNotBlank() })
+    override fun <C : Card<C>> print(card: C): C = card.with("photo", paths.first()).with("photos", paths.joinToString("\n"))
 }
 
 /**

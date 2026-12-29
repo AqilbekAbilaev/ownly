@@ -1,6 +1,8 @@
 package app.ownly.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,14 +62,7 @@ fun DetailScreen(
     val owned = face.text("status") == "owned"
     Column(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height(300.dp)) {
-            Picture(
-                face.text("photo").takeIf { it.isNotEmpty() }?.let { album.file(it) },
-                face.text("name"),
-                face.text("category"),
-                120.dp,
-                1f,
-                Modifier.fillMaxSize(),
-            )
+            Gallery(face, album)
             IconButton(
                 onClick = onBack,
                 colors = IconButtonDefaults.iconButtonColors(containerColor = Color.White, contentColor = Ink),
@@ -113,6 +108,38 @@ fun DetailScreen(
     }
     if (leaving) {
         LetGoDialog({ leaving = false }) { verdict -> leaving = false; onLetGo(verdict) }
+    }
+}
+
+@Composable
+private fun Gallery(face: Face, album: Album) {
+    val paths = face.text("photos").lines()
+    val pager = rememberPagerState { paths.size }
+    Box(Modifier.fillMaxSize()) {
+        HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+            Picture(
+                paths[page].takeIf { it.isNotEmpty() }?.let { album.file(it) },
+                face.text("name"),
+                face.text("category"),
+                120.dp,
+                1f,
+                Modifier.fillMaxSize(),
+            )
+        }
+        if (paths.size > 1) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 14.dp)
+                    .background(Color.White, CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                paths.indices.forEach { page ->
+                    Box(Modifier.size(7.dp).background(if (page == pager.currentPage) Ink else Line, CircleShape))
+                }
+            }
+        }
     }
 }
 

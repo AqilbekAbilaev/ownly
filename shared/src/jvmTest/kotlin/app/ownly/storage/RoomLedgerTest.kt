@@ -11,7 +11,7 @@ import app.ownly.domain.Keep
 import app.ownly.domain.NoPrice
 import app.ownly.domain.Label
 import app.ownly.domain.Nowhere
-import app.ownly.domain.Photo
+import app.ownly.domain.Photos
 import app.ownly.domain.Place
 import app.ownly.domain.Possessions
 import app.ownly.domain.Sell
@@ -229,7 +229,7 @@ class RoomLedgerTest {
         val tag = "ƿ-${UUID.randomUUID()}"
         val path = "photos/${UUID.randomUUID()}.jpg"
         Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), RoomLedger(vault.open()))
-            .with(Label("Camera ${Random.nextInt()}", Category("Electronics"), "", Photo(path)), Nowhere())
+            .with(Label("Camera ${Random.nextInt()}", Category("Electronics"), "", Photos(path)), Nowhere())
         assertThat(
             "The photo did not come back after reopening",
             RoomLedger(vault.open())
@@ -242,13 +242,47 @@ class RoomLedgerTest {
     }
 
     @Test
+    fun restoresEveryPhotoInOrder() {
+        val vault = FileVault(createTempDirectory().resolve("ownly.db"))
+        val tag = "ŵ-${UUID.randomUUID()}"
+        val paths = List(Random.nextInt(2, 10)) { "photos/${UUID.randomUUID()}.jpg" }
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), RoomLedger(vault.open()))
+            .with(Label("Jacket ${Random.nextInt()}", Category("Clothes"), "", Photos(paths)), Nowhere())
+        assertThat(
+            "The photos did not all come back in order after reopening",
+            RoomLedger(vault.open())
+                .inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}"))
+                .thing(tag)
+                .print(FakeCard())
+                .text("photos"),
+            equalTo(paths.joinToString("\n")),
+        )
+    }
+
+    @Test
+    fun carriesEveryPhotoToAnotherPhone() {
+        val source = RoomLedger(FileVault(createTempDirectory().resolve("ownly.db")).open())
+        val target = RoomLedger(FileVault(createTempDirectory().resolve("ownly.db")).open())
+        val tag = "ž-${UUID.randomUUID()}"
+        val paths = List(Random.nextInt(2, 10)) { "photos/${UUID.randomUUID()}.jpg" }
+        Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), source)
+            .with(Label("Lamp ${Random.nextInt()}", Category("Furniture"), "", Photos(paths)), Nowhere())
+        target.restore(source.dump())
+        assertThat(
+            "The photos did not all reach the other phone",
+            target.inventory(FakeClock(Random.nextLong()), FakeIds("x${Random.nextInt()}")).thing(tag).print(FakeCard()).text("photos"),
+            equalTo(paths.joinToString("\n")),
+        )
+    }
+
+    @Test
     fun restoresAPhotoAddedByAnEdit() {
         val vault = FileVault(createTempDirectory().resolve("ownly.db"))
         val tag = "ȝ-${UUID.randomUUID()}"
         val path = "photos/${UUID.randomUUID()}.jpg"
         Stored(Possessions(FakeClock(Random.nextLong()), FakeIds(tag)), RoomLedger(vault.open()))
             .with(Label("Vase ${Random.nextInt()}", Category("Other"), ""), Nowhere())
-            .revised(tag, Label("Vase ${Random.nextInt()}", Category("Other"), "", Photo(path)), Nowhere())
+            .revised(tag, Label("Vase ${Random.nextInt()}", Category("Other"), "", Photos(path)), Nowhere())
         assertThat(
             "The photo from an edit did not come back after reopening",
             RoomLedger(vault.open())
