@@ -29,7 +29,9 @@ fun swap(): ContentTransform = fadeIn(brisk()) togetherWith fadeOut(tween(120))
 
 fun travel(from: String, to: String): ContentTransform {
     val deeper = depth(to) > depth(from)
-    return if ("add" in listOf(from, to)) {
+    return if ("photo" in listOf(from, to)) {
+        swap()
+    } else if ("add" in listOf(from, to)) {
         (fadeIn(brisk()) + slideInVertically(brisk()) { if (deeper) it / 6 else 0 }) togetherWith
             (fadeOut(brisk()) + slideOutVertically(brisk()) { if (deeper) 0 else it / 6 })
     } else {

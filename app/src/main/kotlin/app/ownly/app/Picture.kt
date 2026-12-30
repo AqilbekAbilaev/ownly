@@ -20,7 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-fun Picture(file: File?, name: String, category: String, size: Dp, stroke: Float, modifier: Modifier = Modifier, width: Int = 1080) {
+fun developed(file: File?, width: Int): ImageBitmap? {
     val image by produceState<ImageBitmap?>(null, file) {
         value = file?.takeIf { it.exists() }?.let {
             withContext(Dispatchers.IO) {
@@ -31,8 +31,13 @@ fun Picture(file: File?, name: String, category: String, size: Dp, stroke: Float
             }
         }
     }
+    return image
+}
+
+@Composable
+fun Picture(file: File?, name: String, category: String, size: Dp, stroke: Float, modifier: Modifier = Modifier, width: Int = 1080) {
     Box(modifier.background(Tile), contentAlignment = Alignment.Center) {
-        Crossfade(image, Modifier.fillMaxSize(), brisk(), "photo") { shown ->
+        Crossfade(developed(file, width), Modifier.fillMaxSize(), brisk(), "photo") { shown ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (shown != null) {
                     Image(shown, name, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

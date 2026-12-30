@@ -1,6 +1,9 @@
 package app.ownly.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -45,31 +50,33 @@ import app.ownly.domain.NoPrice
 import app.ownly.domain.Sell
 import app.ownly.domain.Trash
 import app.ownly.domain.Verdict
+import kotlinx.coroutines.delay
 
 @Composable
 fun DetailScreen(
     face: Face,
     chapters: List<Face>,
     album: Album,
+    page: Int,
+    onPhoto: (Int) -> Unit,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onLetGo: (Verdict) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var leaving by remember { mutableStateOf(false) }
+    var settled by remember { mutableStateOf(false) }
+    val pause = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    LaunchedEffect(Unit) {
+        delay(pause)
+        settled = true
+    }
     val owned = face.text("status") == "owned"
     Column(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height(300.dp)) {
-            Picture(
-                face.text("photo").takeIf { it.isNotEmpty() }?.let { album.file(it) },
-                face.text("name"),
-                face.text("category"),
-                120.dp,
-                1f,
-                Modifier.fillMaxSize(),
-            )
+            Gallery(face, album, page, onPhoto)
             IconButton(
-                onClick = onBack,
+                onClick = { if (settled) onBack() },
                 colors = IconButtonDefaults.iconButtonColors(containerColor = Color.White, contentColor = Ink),
                 modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 16.dp, top = 8.dp).size(44.dp),
             ) { Icon(BackIcon, "Back", modifier = Modifier.size(20.dp)) }
@@ -113,6 +120,38 @@ fun DetailScreen(
     }
     if (leaving) {
         LetGoDialog({ leaving = false }) { verdict -> leaving = false; onLetGo(verdict) }
+    }
+}
+
+@Composable
+private fun Gallery(face: Face, album: Album, start: Int, onPhoto: (Int) -> Unit) {
+    val paths = face.text("photos").lines()
+    val pager = rememberPagerState(start) { paths.size }
+    Box(Modifier.fillMaxSize()) {
+        HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+            Picture(
+                paths[page].takeIf { it.isNotEmpty() }?.let { album.file(it) },
+                face.text("name"),
+                face.text("category"),
+                120.dp,
+                1f,
+                Modifier.fillMaxSize().clickable(paths[page].isNotEmpty(), "Open photo") { onPhoto(page) },
+            )
+        }
+        if (paths.size > 1) {
+            Row(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 14.dp)
+                    .background(Color.White, CircleShape)
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                paths.indices.forEach { page ->
+                    Box(Modifier.size(7.dp).background(if (page == pager.currentPage) Ink else Line, CircleShape))
+                }
+            }
+        }
     }
 }
 

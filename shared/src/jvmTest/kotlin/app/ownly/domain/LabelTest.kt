@@ -71,8 +71,30 @@ class LabelTest {
         val path = "photos/ƥhoto-${UUID.randomUUID()}.jpg"
         assertThat(
             "Label did not print the path of its photo",
-            Label("Coat ${Random.nextInt()}", Category("Clothes"), "", Photo(path)).print(FakeCard()).text("photo"),
+            Label("Coat ${Random.nextInt()}", Category("Clothes"), "", Photos(path)).print(FakeCard()).text("photo"),
             equalTo(path),
+        )
+    }
+
+    @Test
+    fun printsTheFirstPhotoAsTheMainOne() {
+        val path = "photos/måin-${UUID.randomUUID()}.jpg"
+        assertThat(
+            "Label did not print its first photo as the main one",
+            Label("Tent ${Random.nextInt()}", Category("Tools"), "", Photos(listOf(path, "photos/${UUID.randomUUID()}.jpg")))
+                .print(FakeCard())
+                .text("photo"),
+            equalTo(path),
+        )
+    }
+
+    @Test
+    fun printsEveryPhotoOnItsOwnLine() {
+        val paths = List(Random.nextInt(2, 10)) { "photos/ñ-${UUID.randomUUID()}.jpg" }
+        assertThat(
+            "Label did not print every photo",
+            Label("Bag ${Random.nextInt()}", Category("Clothes"), "", Photos(paths)).print(FakeCard()).text("photos"),
+            equalTo(paths.joinToString("\n")),
         )
     }
 

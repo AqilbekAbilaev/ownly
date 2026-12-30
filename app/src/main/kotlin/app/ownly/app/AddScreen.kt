@@ -20,10 +20,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,10 +53,9 @@ import app.ownly.domain.Category
 import app.ownly.domain.Label
 import app.ownly.domain.NoPhoto
 import app.ownly.domain.Nowhere
-import app.ownly.domain.Photo
+import app.ownly.domain.Photos
 import app.ownly.domain.Place
 import app.ownly.domain.Spot
-import java.io.File
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -72,16 +75,21 @@ fun AddScreen(
     var category by rememberSaveable { mutableStateOf(start.text("category").ifEmpty { names.first() }) }
     var place by rememberSaveable { mutableStateOf(start.text("place")) }
     var notes by rememberSaveable { mutableStateOf(start.text("notes")) }
-    var photo by rememberSaveable { mutableStateOf(start.text("photo")) }
+    var photos by rememberSaveable { mutableStateOf(start.text("photos").lines().filter { it.isNotEmpty() }) }
     var drafts by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var fresh by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    var apart by rememberSaveable { mutableStateOf(false) }
+    var warning by rememberSaveable { mutableStateOf("") }
     val waiting = fresh
     val busy = waiting.isNotEmpty()
     LaunchedEffect(waiting) {
         if (waiting.isNotEmpty()) {
-            val kept = withContext(Dispatchers.IO) { waiting.map { album.keep(Uri.parse(it)) } }
-            photo = kept.first()
-            drafts = kept.drop(1) + drafts
+            val fitting = if (apart) waiting else waiting.take(Reel(photos).room())
+            val kept = withContext(Dispatchers.IO) { fitting.mapNotNull { runCatching { album.keep(Uri.parse(it)) }.getOrNull() } }
+            warning = Shortfall(fitting.size - kept.size, waiting.size - fitting.size).text()
+            photos = Reel(photos).with(if (apart) kept.take(1) else kept).paths()
+            drafts = drafts + if (apart) kept.drop(1) else emptyList()
+            apart = false
             fresh = emptyList()
         }
     }
@@ -91,13 +99,25 @@ fun AddScreen(
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { fresh = listOf(it.toString()) }
     }
-    val many = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
+    val several = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { uris ->
         fresh = uris.map { it.toString() }
     }
-    val changed = listOf("name" to name, "category" to category, "place" to place, "notes" to notes, "photo" to photo)
+    val many = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(50)) { uris ->
+        apart = uris.isNotEmpty()
+        fresh = uris.map { it.toString() }
+    }
+    fun choose() {
+        val room = Reel(photos).room()
+        if (room > 1) {
+            several.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly, room))
+        } else {
+            gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
+    }
+    val changed = listOf("name" to name, "category" to category, "place" to place, "notes" to notes, "photos" to photos.joinToString("\n"))
         .any { (key, text) -> start.text(key) != text }
     fun save() = onSave(
-        Label(name, Category(category), notes, if (photo.isEmpty()) NoPhoto() else Photo(photo)),
+        Label(name, Category(category), notes, if (photos.isEmpty()) NoPhoto() else Photos(photos)),
         if (place.isBlank()) Nowhere() else Place(place),
     )
     Column(modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -119,15 +139,29 @@ fun AddScreen(
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            PhotoBox(
-                photo.takeIf { it.isNotEmpty() }?.let { album.file(it) },
-                busy,
-                onShoot = { camera.launch(album.shot()) },
-                onChoose = {
-                    val request = PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    if (again && photo.isEmpty()) many.launch(request) else gallery.launch(request)
-                },
-            )
+            if (photos.isEmpty()) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PhotoBox(busy, Modifier.fillMaxWidth(), onShoot = { camera.launch(album.shot()) }, onChoose = { choose() })
+                    if (again) {
+                        Chip("Add many items", false) {
+                            if (!busy) many.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        }
+                    }
+                }
+            } else {
+                PhotoRow(
+                    photos,
+                    album,
+                    busy,
+                    onLead = { photos = Reel(photos).led(it).paths() },
+                    onRemove = { photos = Reel(photos).without(it).paths() },
+                    onShoot = { camera.launch(album.shot()) },
+                    onChoose = { choose() },
+                )
+            }
+            if (warning.isNotEmpty()) {
+                Text(warning, color = Accent, fontSize = 13.sp)
+            }
             Field("Name", name, "What is it?", strong = true) { name = it }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Category", color = Muted, fontSize = 13.sp)
@@ -153,7 +187,8 @@ fun AddScreen(
                     save()
                     name = ""
                     notes = ""
-                    photo = drafts.firstOrNull().orEmpty()
+                    warning = ""
+                    photos = drafts.take(1)
                     drafts = drafts.drop(1)
                 }
             }
@@ -162,48 +197,82 @@ fun AddScreen(
 }
 
 @Composable
-private fun PhotoBox(file: File?, busy: Boolean, onShoot: () -> Unit, onChoose: () -> Unit) {
-    val shape = RoundedCornerShape(20.dp)
-    if (file == null) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .height(160.dp)
-                .clip(shape)
-                .background(Color(0xFFF7F7F4))
-                .drawBehind {
-                    drawRoundRect(
-                        Color(0xFFCFCFC9),
-                        cornerRadius = CornerRadius(20.dp.toPx()),
-                        style = Stroke(3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+private fun PhotoBox(busy: Boolean, modifier: Modifier = Modifier, more: Boolean = false, onShoot: () -> Unit, onChoose: () -> Unit) {
+    Column(
+        modifier
+            .height(160.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFFF7F7F4))
+            .drawBehind {
+                drawRoundRect(
+                    Color(0xFFCFCFC9),
+                    cornerRadius = CornerRadius(20.dp.toPx()),
+                    style = Stroke(3.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))),
+                )
+            }
+            .clickable(enabled = !busy, onClick = onShoot),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(CameraIcon, null, tint = Soft, modifier = Modifier.size(34.dp))
+        Text(
+            if (busy) "Saving photo…" else "Take photo",
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            color = Soft,
+            modifier = Modifier.padding(top = 10.dp),
+        )
+        Text(
+            if (more) "or gallery" else "or choose from gallery · optional",
+            fontSize = 13.sp,
+            color = Muted,
+            modifier = Modifier.clickable(enabled = !busy, onClick = onChoose).padding(horizontal = 16.dp, vertical = 10.dp),
+        )
+    }
+}
+
+@Composable
+private fun PhotoRow(
+    photos: List<String>,
+    album: Album,
+    busy: Boolean,
+    onLead: (String) -> Unit,
+    onRemove: (String) -> Unit,
+    onShoot: () -> Unit,
+    onChoose: () -> Unit,
+) {
+    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(photos, key = { it }) { path ->
+            Box(
+                Modifier
+                    .animateItem()
+                    .size(160.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .clickable(enabled = path != photos.first(), onClickLabel = "Make main photo") { onLead(path) },
+            ) {
+                Picture(album.file(path), "Photo", "", 44.dp, 1.5f, Modifier.fillMaxSize(), 480)
+                IconButton(
+                    onClick = { onRemove(path) },
+                    colors = IconButtonDefaults.iconButtonColors(containerColor = Color.White, contentColor = Ink),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(32.dp),
+                ) { Icon(CloseIcon, "Remove photo", modifier = Modifier.size(14.dp)) }
+                if (path == photos.first() && photos.size > 1) {
+                    Text(
+                        "Main",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Ink,
+                        modifier = Modifier
+                            .align(Alignment.BottomStart)
+                            .padding(8.dp)
+                            .background(Color.White, CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
-                .clickable(enabled = !busy, onClick = onShoot),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Icon(CameraIcon, null, tint = Soft, modifier = Modifier.size(34.dp))
-            Text(
-                if (busy) "Saving photo…" else "Take photo",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
-                color = Soft,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            Text(
-                "or choose from gallery · optional",
-                fontSize = 13.sp,
-                color = Muted,
-                modifier = Modifier.clickable(enabled = !busy, onClick = onChoose).padding(horizontal = 16.dp, vertical = 10.dp),
-            )
-        }
-    } else {
-        Box(Modifier.fillMaxWidth().height(160.dp).clip(shape)) {
-            Picture(file, "Photo", "", 44.dp, 1.5f, Modifier.fillMaxSize(), 720)
-            Row(Modifier.align(Alignment.BottomCenter).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Chip("Retake", false) { if (!busy) onShoot() }
-                Chip("Gallery", false) { if (!busy) onChoose() }
             }
+        }
+        if (Reel(photos).room() > 0) {
+            item(key = "more") { PhotoBox(busy, Modifier.animateItem().width(160.dp), true, onShoot, onChoose) }
         }
     }
 }

@@ -192,6 +192,7 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
     var tab by rememberSaveable { mutableStateOf("things") }
     var tag by rememberSaveable { mutableStateOf("") }
     var visit by rememberSaveable { mutableStateOf(0) }
+    var page by rememberSaveable { mutableStateOf(0) }
     var catalog by remember(inventory) { mutableStateOf(settings.catalog()) }
     var trouble by remember { mutableStateOf("") }
     val empty = inventory.count() == 0 && inventory.gone().isEmpty()
@@ -205,6 +206,7 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
     fun open(next: String) {
         if (next in Tabs) tab = next
         if (next == "add" || next == "edit") visit++
+        page = 0
         route = next
     }
     Box(Modifier.fillMaxSize()) {
@@ -214,12 +216,17 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
             label = "screen",
         ) { shown ->
             val sides = WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom + if (shown == "detail") WindowInsetsSides.Bottom else WindowInsetsSides.Top
-            Box(Modifier.fillMaxSize().background(Color.White).windowInsetsPadding(WindowInsets.safeDrawing.only(sides))) {
+            Box(Modifier.fillMaxSize().background(Color.White).windowInsetsPadding(if (shown == "photo") WindowInsets(0) else WindowInsets.safeDrawing.only(sides))) {
                 when (shown) {
                     "add" -> {
                         BackHandler { open("things") }
                         key(visit) {
                             AddScreen("New item", Face(), album, catalog.names(), true, inventory.places(), today, { label, spot -> if (route == "add") session.add(label, spot) }, { open("things") })
+                        }
+                    }
+                    "photo" -> {
+                        if (!empty) {
+                            PhotoScreen(inventory.thing(tag).print(Face()), album, page) { last -> open("detail"); page = last }
                         }
                     }
                     "detail" -> {
@@ -229,6 +236,8 @@ fun Ownly(session: Session, album: Album, settings: Settings, keeper: Keeper, lo
                                 inventory.thing(tag).print(Face()),
                                 inventory.thing(tag).chapters(Face()),
                                 album,
+                                page,
+                                onPhoto = { open("photo"); page = it },
                                 onBack = { open("things") },
                                 onEdit = { open("edit") },
                                 onLetGo = { verdict -> if (route == "detail") session.decide(tag, verdict); open("things") },

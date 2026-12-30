@@ -27,7 +27,7 @@ import app.ownly.domain.Ledger
 import app.ownly.domain.NoPrice
 import app.ownly.domain.NoPhoto
 import app.ownly.domain.Nowhere
-import app.ownly.domain.Photo
+import app.ownly.domain.Photos
 import app.ownly.domain.Place
 import app.ownly.domain.Possessions
 import app.ownly.domain.Sold
@@ -66,7 +66,7 @@ class RoomLedger(private val vault: Vault) : Ledger, Backup {
                     sheet.text("notes"),
                     sheet.text("place"),
                     null,
-                    sheet.text("photo"),
+                    sheet.text("photos"),
                 ),
             )
         }
@@ -118,7 +118,7 @@ class RoomLedger(private val vault: Vault) : Ledger, Backup {
                     sheet.text("notes"),
                     sheet.text("place"),
                     null,
-                    sheet.text("photo"),
+                    sheet.text("photos"),
                 ),
             )
         }
@@ -156,6 +156,7 @@ private class Sheet(private val entries: Map<String, String>) : Card<Sheet> {
 
 /**
  * One stored event, as Room needs it: a row with nullable columns for the fields only some events have.
+ * The photo column holds the path of every photo, one on each line.
  */
 @Entity(tableName = "events")
 class EventRow(
@@ -199,7 +200,7 @@ class EventRow(
         name.orEmpty(),
         Category(category.orEmpty()),
         notes.orEmpty(),
-        if (photo.isNullOrBlank()) NoPhoto() else Photo(photo),
+        if (photo.isNullOrBlank()) NoPhoto() else Photos(photo),
     )
     private fun spot(): Spot = if (place.isNullOrBlank()) Nowhere() else Place(place)
     fun event(): Event = when (kind) {
