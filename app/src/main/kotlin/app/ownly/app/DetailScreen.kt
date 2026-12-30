@@ -1,6 +1,7 @@
 package app.ownly.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Arrangement
@@ -53,6 +54,8 @@ fun DetailScreen(
     face: Face,
     chapters: List<Face>,
     album: Album,
+    page: Int,
+    onPhoto: (Int) -> Unit,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onLetGo: (Verdict) -> Unit,
@@ -62,7 +65,7 @@ fun DetailScreen(
     val owned = face.text("status") == "owned"
     Column(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height(300.dp)) {
-            Gallery(face, album)
+            Gallery(face, album, page, onPhoto)
             IconButton(
                 onClick = onBack,
                 colors = IconButtonDefaults.iconButtonColors(containerColor = Color.White, contentColor = Ink),
@@ -112,9 +115,9 @@ fun DetailScreen(
 }
 
 @Composable
-private fun Gallery(face: Face, album: Album) {
+private fun Gallery(face: Face, album: Album, start: Int, onPhoto: (Int) -> Unit) {
     val paths = face.text("photos").lines()
-    val pager = rememberPagerState { paths.size }
+    val pager = rememberPagerState(start) { paths.size }
     Box(Modifier.fillMaxSize()) {
         HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
             Picture(
@@ -123,7 +126,7 @@ private fun Gallery(face: Face, album: Album) {
                 face.text("category"),
                 120.dp,
                 1f,
-                Modifier.fillMaxSize(),
+                Modifier.fillMaxSize().clickable(paths[page].isNotEmpty(), "Open photo") { onPhoto(page) },
             )
         }
         if (paths.size > 1) {
