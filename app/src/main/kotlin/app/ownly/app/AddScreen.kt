@@ -79,11 +79,14 @@ fun AddScreen(
     var drafts by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var fresh by rememberSaveable { mutableStateOf(emptyList<String>()) }
     var apart by rememberSaveable { mutableStateOf(false) }
+    var warning by rememberSaveable { mutableStateOf("") }
     val waiting = fresh
     val busy = waiting.isNotEmpty()
     LaunchedEffect(waiting) {
         if (waiting.isNotEmpty()) {
-            val kept = withContext(Dispatchers.IO) { waiting.map { album.keep(Uri.parse(it)) } }
+            val fitting = if (apart) waiting else waiting.take(Reel(photos).room())
+            val kept = withContext(Dispatchers.IO) { fitting.mapNotNull { runCatching { album.keep(Uri.parse(it)) }.getOrNull() } }
+            warning = Shortfall(fitting.size - kept.size, waiting.size - fitting.size).text()
             photos = Reel(photos).with(if (apart) kept.take(1) else kept).paths()
             drafts = drafts + if (apart) kept.drop(1) else emptyList()
             apart = false
@@ -156,6 +159,9 @@ fun AddScreen(
                     onChoose = { choose() },
                 )
             }
+            if (warning.isNotEmpty()) {
+                Text(warning, color = Accent, fontSize = 13.sp)
+            }
             Field("Name", name, "What is it?", strong = true) { name = it }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Category", color = Muted, fontSize = 13.sp)
@@ -181,6 +187,7 @@ fun AddScreen(
                     save()
                     name = ""
                     notes = ""
+                    warning = ""
                     photos = drafts.take(1)
                     drafts = drafts.drop(1)
                 }

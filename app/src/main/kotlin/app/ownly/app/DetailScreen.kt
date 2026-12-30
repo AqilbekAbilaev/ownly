@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -48,6 +50,7 @@ import app.ownly.domain.NoPrice
 import app.ownly.domain.Sell
 import app.ownly.domain.Trash
 import app.ownly.domain.Verdict
+import kotlinx.coroutines.delay
 
 @Composable
 fun DetailScreen(
@@ -62,12 +65,18 @@ fun DetailScreen(
     modifier: Modifier = Modifier,
 ) {
     var leaving by remember { mutableStateOf(false) }
+    var settled by remember { mutableStateOf(false) }
+    val pause = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    LaunchedEffect(Unit) {
+        delay(pause)
+        settled = true
+    }
     val owned = face.text("status") == "owned"
     Column(modifier.fillMaxSize()) {
         Box(Modifier.fillMaxWidth().height(300.dp)) {
             Gallery(face, album, page, onPhoto)
             IconButton(
-                onClick = onBack,
+                onClick = { if (settled) onBack() },
                 colors = IconButtonDefaults.iconButtonColors(containerColor = Color.White, contentColor = Ink),
                 modifier = Modifier.align(Alignment.TopStart).statusBarsPadding().padding(start = 16.dp, top = 8.dp).size(44.dp),
             ) { Icon(BackIcon, "Back", modifier = Modifier.size(20.dp)) }
